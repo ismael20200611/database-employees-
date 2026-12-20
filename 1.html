@@ -673,9 +673,9 @@
 <div id="toast">Saved!</div>
 
 <script>
-const STORAGE_KEY = 'shift_schedule_db_v13';
+const STORAGE_KEY = 'shift_schedule_db_v14';
 const ADMIN_PASS_KEY = 'shift_schedule_admin_pass_v1';
-const RETENTION_MONTHS = 3; // Keep current month + 2 previous months (e.g., Dec keeps Dec, Nov, Oct; deletes Sep & older)
+const RETENTION_MONTHS = 3;
 
 const DEFAULT_DEPARTMENTS = [
   'CG', 'PLAYOUT', 'CUU', 'AUTOKEY', 'CAMERA', 'PATY A',
@@ -924,6 +924,97 @@ function saveDB(db) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
 }
 
+let currentUser = null;
+let db = loadDB();
+window.db = db;
+let activeWeekKey = getWeekKey(db.startDate);
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg || 'Saved!';
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function populateUserDeptSelect() {
+  const sel = document.getElementById('newUserDept');
+  if (!sel) return;
+  sel.innerHTML = '';
+  (db.departments || []).forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.name;
+    opt.textContent = d.name;
+    sel.appendChild(opt);
+  });
+}
+
+function toggleUserDeptField() {
+  const role = document.getElementById('newUserRole');
+  const wrap = document.getElementById('newUserDeptWrap');
+  if (!role || !wrap) return;
+  wrap.style.display = role.value === 'ADMIN' ? 'none' : 'flex';
+}
+
+function renderUsersTable() {
+  ensureUsersDB(db);
+  const tbody = document.getElementById('usersTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  db.users.forEach((u, idx) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(u.username)}</td>
+      <td>${escapeHtml(u.role)}</td>
+      <td>${escapeHtml(u.dept || 'ALL')}</td>
+      <td>${escapeHtml(u.password)}</td>
+      <td>${u.username === 'admin' ? '-' : `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteUserAccount(${idx})">Delete</button>`}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function addUserAccount() {
+  ensureUsersDB(db);
+  const username = (document.getElementById('newUserName').value || '').trim();
+  const password = (document.getElementById('newUserPass').value || '').trim() || '1234';
+  const role = document.getElementById('newUserRole').value;
+  const dept = role === 'ADMIN' ? 'ALL' : (document.getElementById('newUserDept').value || 'ALL');
+  if (!username) { alert('ناوی بەکارهێنەر بنووسە'); return; }
+  db.users.push({ username, password, role, dept });
+  saveDB(db);
+  document.getElementById('newUserName').value = '';
+  renderUsersTable();
+  populateLoginDropdown();
+  showToast('User added');
+}
+
+function deleteUserAccount(idx) {
+  ensureUsersDB(db);
+  if (idx <= 0 || !db.users[idx]) return;
+  db.users.splice(idx, 1);
+  saveDB(db);
+  renderUsersTable();
+  populateLoginDropdown();
+  showToast('User deleted');
+}
+
+function updateAdminPassword() {
+  const inp = document.getElementById('newAdminPassInput');
+  const val = (inp && inp.value || '').trim();
+  if (!val) { alert('پاسۆردی نوێ بنووسە'); return; }
+  localStorage.setItem(ADMIN_PASS_KEY, val);
+  ensureUsersDB(db);
+  const adminUser = db.users.find(u => u.username === 'admin');
+  if (adminUser) adminUser.password = val;
+  saveDB(db);
+  inp.value = '';
+  renderUsersTable();
+  showToast('Admin password updated');
+}
+
+
 
 let currentRole = 'EDITOR'; // 'ADMIN' | 'EDITOR' | 'VIEWER'
 let currentDeptScope = null; // dept name or 'ALL'
@@ -1064,7 +1155,8 @@ function doLogout() {
   document.getElementById('appScreen').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
   if (typeof window.firebaseSignOut === 'function') window.firebaseSignOut();
-  
+}
+
 let smState = { deptName: null, eIdx: null, dIdx: null, adj: '' };
 
 function initTimeSelects() {
@@ -1808,7 +1900,7 @@ populateLoginDropdown();
       setCloudStatus(`☁️ ${user.email}`, "rgba(21, 128, 61, 0.55)");
     }
   });
-  const scheduleDocRef = doc(fsdb, "schedules", "main_db_v13");
+  const scheduleDocRef = doc(fsdb, "schedules", "main_db_v14");
 
   let isApplyingRemote = false;
   let saveTimer = null;
