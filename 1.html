@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Weekly Shift Schedule System</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
   :root {
     --primary: #1e3a5f;
@@ -638,9 +639,14 @@
         <button class="q-btn" onclick="setShiftTimes('08:00','16:00')">08:00-16:00</button>
       </div>
       <div class="time-row">
-        <select id="smStart" onchange="updateShiftPreview()"></select>
+        <select id="smStart" onchange="syncTimeSelectToInput('start')"></select>
         <span style="font-weight:700;">←</span>
-        <select id="smEnd" onchange="updateShiftPreview()"></select>
+        <select id="smEnd" onchange="syncTimeSelectToInput('end')"></select>
+      </div>
+      <div class="time-row" style="margin-top:8px;">
+        <input type="time" id="smStartExact" step="60" onchange="updateShiftPreview()" title="Exact Start HH:MM">
+        <span style="font-weight:700;">←</span>
+        <input type="time" id="smEndExact" step="60" onchange="updateShiftPreview()" title="Exact End HH:MM">
       </div>
     </div>
 
@@ -1181,9 +1187,15 @@ function openShiftModal(deptName, eIdx, dIdx) {
   smState = { deptName, eIdx, dIdx, adj: '' };
   document.getElementById('shiftModalTitle').textContent = `${d.employees[eIdx].name} — ${DAYS[dIdx]}`;
 
-  const timeMatch = curVal.match(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
-  document.getElementById('smStart').value = timeMatch ? timeMatch[1] : '09:00';
-  document.getElementById('smEnd').value = timeMatch ? timeMatch[2] : '17:00';
+  const timeMatch = curVal.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+  const normSt = timeMatch ? timeMatch[1].padStart(5, '0') : '09:00';
+  const normEn = timeMatch ? timeMatch[2].padStart(5, '0') : '17:00';
+  const stHour = normSt.slice(0, 2) + ':00';
+  const enHour = normEn.slice(0, 2) + ':00';
+  document.getElementById('smStart').value = [...document.getElementById('smStart').options].some(o => o.value === stHour) ? stHour : '09:00';
+  document.getElementById('smEnd').value = [...document.getElementById('smEnd').options].some(o => o.value === enHour) ? enHour : '17:00';
+  document.getElementById('smStartExact').value = normSt;
+  document.getElementById('smEndExact').value = normEn;
 
   const adjMatch = curVal.match(/([+-][1-3]H)/i);
   smState.adj = adjMatch ? adjMatch[1].toUpperCase() : '';
@@ -1204,9 +1216,22 @@ function closeShiftModal() {
   document.getElementById('shiftModal').classList.remove('open');
 }
 
+function syncTimeSelectToInput(which) {
+  if (which === 'start') {
+    document.getElementById('smStartExact').value = document.getElementById('smStart').value;
+  } else {
+    document.getElementById('smEndExact').value = document.getElementById('smEnd').value;
+  }
+  updateShiftPreview();
+}
+
 function setShiftTimes(st, en) {
-  document.getElementById('smStart').value = st;
-  document.getElementById('smEnd').value = en;
+  const nSt = String(st).padStart(5, '0');
+  const nEn = String(en).padStart(5, '0');
+  document.getElementById('smStart').value = nSt.slice(0, 2) + ':00';
+  document.getElementById('smEnd').value = nEn.slice(0, 2) + ':00';
+  document.getElementById('smStartExact').value = nSt;
+  document.getElementById('smEndExact').value = nEn;
   updateShiftPreview();
 }
 
@@ -1231,8 +1256,8 @@ function updateShiftPreview(overrideText = null) {
     prev.textContent = overrideText;
     return;
   }
-  const st = document.getElementById('smStart').value;
-  const en = document.getElementById('smEnd').value;
+  const st = (document.getElementById('smStartExact').value || document.getElementById('smStart').value || '09:00').trim();
+  const en = (document.getElementById('smEndExact').value || document.getElementById('smEnd').value || '17:00').trim();
   const adj = smState.adj;
   let text = `${st}-${en}`;
   if (adj) {
@@ -1508,7 +1533,9 @@ function renderApp() {
 
     dept.employees.forEach((emp, eIdx) => {
       html += `<tr>`;
-      html += `<td class="name-cell"><input class="cell-input" value="${escapeHtml(emp.name)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'name', this.value)"></td>`;
+      const empColor = getEmployeeEditColor(dept, emp, eIdx);
+      const nameStyle = empColor ? `background:#${empColor.hex};border-left:4px solid ${empColor.text};` : '';
+      html += `<td class="name-cell" style="${nameStyle}" title="${empColor ? empColor.note : 'No edits yet'}"><input class="cell-input" value="${escapeHtml(emp.name)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'name', this.value)"></td>`;
       emp.shifts.forEach((sh, dIdx) => {
         const cls = getCellClass(sh);
         html += `<td class="${cls}" style="cursor:pointer;" onclick="${isViewer ? '' : `openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})`}" title="Click to choose time / OFF / VACATION / +H / -H"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
@@ -1532,12 +1559,219 @@ function escapeJs(str) {
   return String(str || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 }
 
+
+// 7 distinct colors for tracking per-employee edits inside each department
+const EDIT_COLOR_PALETTE = [
+  { id: 1, name: 'Color 1 (Blue)', hex: 'DBEAFE', argb: 'FFDBEAFE', text: '#1E3A8A', note: 'کارمەندی ١ / دەستکاری ١' },
+  { id: 2, name: 'Color 2 (Green)', hex: 'DCFCE7', argb: 'FFDCFCE7', text: '#14532D', note: 'کارمەندی ٢ / دەستکاری ٢' },
+  { id: 3, name: 'Color 3 (Amber)', hex: 'FEF3C7', argb: 'FFFEF3C7', text: '#78350F', note: 'کارمەندی ٣ / دەستکاری ٣' },
+  { id: 4, name: 'Color 4 (Purple)', hex: 'F3E8FF', argb: 'FFF3E8FF', text: '#581C87', note: 'کارمەندی ٤ / دەستکاری ٤' },
+  { id: 5, name: 'Color 5 (Rose)', hex: 'FFE4E6', argb: 'FFFFE4E6', text: '#881337', note: 'کارمەندی ٥ / دەستکاری ٥' },
+  { id: 6, name: 'Color 6 (Teal)', hex: 'CCFBF1', argb: 'FFCCFBF1', text: '#134E4A', note: 'کارمەندی ٦ / دەستکاری ٦' },
+  { id: 7, name: 'Color 7 (Orange)', hex: 'FFEDD5', argb: 'FFFFEDD5', text: '#7C2D12', note: 'کارمەندی ٧ / دەستکاری ٧' }
+];
+
+function ensureDeptEditState(dept) {
+  if (!dept.editTracker) {
+    dept.editTracker = { nextColorIdx: 0, empColors: {} };
+  }
+  if (!dept.editTracker.empColors) dept.editTracker.empColors = {};
+  if (typeof dept.editTracker.nextColorIdx !== 'number') dept.editTracker.nextColorIdx = 0;
+  return dept.editTracker;
+}
+
+function assignEmployeeEditColor(dept, emp, eIdx) {
+  const tracker = ensureDeptEditState(dept);
+  const key = (emp && emp.name) ? `${emp.name}__${eIdx}` : `emp_${eIdx}`;
+  if (!tracker.empColors[key]) {
+    const colorIdx = tracker.nextColorIdx % EDIT_COLOR_PALETTE.length;
+    tracker.empColors[key] = colorIdx;
+    tracker.nextColorIdx = (tracker.nextColorIdx + 1) % EDIT_COLOR_PALETTE.length;
+  }
+  return EDIT_COLOR_PALETTE[tracker.empColors[key]];
+}
+
+function getEmployeeEditColor(dept, emp, eIdx) {
+  const tracker = ensureDeptEditState(dept);
+  const key = (emp && emp.name) ? `${emp.name}__${eIdx}` : `emp_${eIdx}`;
+  if (Object.prototype.hasOwnProperty.call(tracker.empColors, key)) {
+    return EDIT_COLOR_PALETTE[tracker.empColors[key]];
+  }
+  return null;
+}
+
+function getShiftExcelArgb(val) {
+  const v = (val || '').toUpperCase().trim();
+  if (v === 'OFF') return 'FFFEE2E2';
+  if (v.includes('VACATION') || v.includes('VACTION')) return 'FFFEF3C7';
+  if (v.includes('UPDATE') || v.includes('+1H') || v.includes('+2H') || v.includes('+3H') || v.includes('1H+') || v.includes('2H+') || v.includes('3H+') || v.includes('-1H') || v.includes('-2H') || v.includes('-3H') || v.includes('1H-') || v.includes('2H-') || v.includes('3H-')) return 'FFDBEAFE';
+  return 'FFFFFFFF';
+}
+
+function getShiftExcelFontColor(val) {
+  const v = (val || '').toUpperCase().trim();
+  if (v === 'OFF') return 'FF991B1B';
+  if (v.includes('VACATION') || v.includes('VACTION')) return 'FF92400E';
+  if (v.includes('UPDATE') || v.includes('+1H') || v.includes('+2H') || v.includes('+3H') || v.includes('1H+') || v.includes('2H+') || v.includes('3H+') || v.includes('-1H') || v.includes('-2H') || v.includes('-3H') || v.includes('1H-') || v.includes('2H-') || v.includes('3H-')) return 'FF1E40AF';
+  return 'FF0F172A';
+}
+
+async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'ALL') {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('MASTER', { views: [{ state: 'frozen', ySplit: 2 }] });
+
+  // Title banner
+  ws.mergeCells('A1:I1');
+  const titleCell = ws.getCell('A1');
+  titleCell.value = titleText;
+  titleCell.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(1).height = 28;
+
+  // Legend row (Shift colors + 7 Edit Note colors)
+  const legendRow = ws.addRow([
+    'LEGEND:',
+    'OFF',
+    'VACATION',
+    'UPDATE / +H / -H',
+    'Edit Color 1',
+    'Edit Color 2',
+    'Edit Color 3',
+    'Edit Color 4..7',
+    'Per-Employee Edit'
+  ]);
+  legendRow.height = 22;
+  legendRow.eachCell((cell, colNumber) => {
+    cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+    if (colNumber === 2) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+    if (colNumber === 3) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+    if (colNumber === 4) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+    if (colNumber === 5) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+    if (colNumber === 6) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+    if (colNumber === 7) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+    if (colNumber === 8) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3E8FF' } };
+    if (colNumber === 9) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE4E6' } };
+  });
+
+  // Side Legend Table in columns K:L (7 Edit Colors Note)
+  ws.getCell('K1').value = '7 Edit Colors Note (تێبینی دەستکاری)';
+  ws.getCell('K1').font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+  ws.getCell('K1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  ws.getCell('L1').value = 'Color';
+  ws.getCell('L1').font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+  ws.getCell('L1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+
+  EDIT_COLOR_PALETTE.forEach((c, idx) => {
+    const r = idx + 2;
+    const lbl = ws.getCell(`K${r}`);
+    const swatch = ws.getCell(`L${r}`);
+    lbl.value = `${c.id}. ${c.note}`;
+    lbl.font = { size: 10, bold: true };
+    lbl.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+    swatch.value = c.name;
+    swatch.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.argb } };
+    swatch.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    swatch.alignment = { horizontal: 'center', vertical: 'middle' };
+    swatch.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+  });
+
+  let curRow = 4;
+  weeksData.forEach(w => {
+    const dates = getDateLabels(w.weekStart);
+    const depts = deptFilter === 'ALL' ? w.departments : w.departments.filter(d => d.name === deptFilter);
+
+    if (weeksData.length > 1) {
+      ws.mergeCells(`A${curRow}:I${curRow}`);
+      const wkCell = ws.getCell(`A${curRow}`);
+      wkCell.value = `WEEK STARTING: ${w.weekStart}`;
+      wkCell.font = { bold: true, size: 12, color: { argb: 'FF1E3A5F' } };
+      wkCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      curRow++;
+    }
+
+    depts.forEach(dept => {
+      // Date row
+      const rDate = ws.addRow(['Date', ...dates, 'NUMBERPHONE']);
+      rDate.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+      rDate.eachCell(cell => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      curRow++;
+
+      // Dept + DAYS row
+      const rDay = ws.addRow([dept.name, ...DAYS, '']);
+      rDay.font = { bold: true, size: 10, color: { argb: 'FF1E3A5F' } };
+      rDay.eachCell(cell => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      curRow++;
+
+      // Employees
+      (dept.employees || []).forEach((emp, eIdx) => {
+        const editColor = getEmployeeEditColor(dept, emp, eIdx);
+        const rowVals = [emp.name, ...(emp.shifts || []), emp.phone];
+        const row = ws.addRow(rowVals);
+        row.height = 20;
+
+        row.eachCell((cell, colNumber) => {
+          cell.alignment = { horizontal: colNumber === 1 ? 'left' : 'center', vertical: 'middle' };
+          cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+
+          if (colNumber === 1) {
+            // Employee name gets its unique edit color ONLY if that employee was edited
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: editColor ? editColor.argb : 'FFF8FAFC' } };
+            cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+          } else if (colNumber >= 2 && colNumber <= 8) {
+            const shVal = (emp.shifts || [])[colNumber - 2] || '';
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: getShiftExcelArgb(shVal) } };
+            cell.font = { bold: getShiftExcelArgb(shVal) !== 'FFFFFFFF', size: 10, color: { argb: getShiftExcelFontColor(shVal) } };
+          } else {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+            cell.font = { size: 10, color: { argb: 'FF0F172A' } };
+          }
+        });
+        curRow++;
+      });
+
+      ws.addRow([]);
+      curRow++;
+    });
+  });
+
+  ws.columns = [
+    { width: 20 }, { width: 24 }, { width: 18 }, { width: 18 },
+    { width: 18 }, { width: 18 }, { width: 18 }, { width: 24 },
+    { width: 18 }, { width: 4 }, { width: 32 }, { width: 22 }
+  ];
+
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function updateEmpField(deptName, eIdx, field, val) {
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
     d.employees[eIdx][field] = val;
+    const c = assignEmployeeEditColor(d, d.employees[eIdx], eIdx);
     saveDB(db);
-    showToast('Saved');
+    renderApp();
+    showToast(`Saved (${c.name})`);
   }
 }
 
@@ -1545,8 +1779,9 @@ function updateShift(deptName, eIdx, dIdx, val) {
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
     d.employees[eIdx].shifts[dIdx] = val;
+    const c = assignEmployeeEditColor(d, d.employees[eIdx], eIdx);
     saveDB(db);
-    showToast('Saved');
+    showToast(`Saved (${c.name})`);
   }
 }
 
@@ -1591,11 +1826,22 @@ function deleteDepartment(name) {
   showToast(`Deleted ${name}`);
 }
 
-function exportExcel() {
+async function exportExcel() {
   const wkExport = activeWeekKey || getWeekKey(db.startDate);
+  const list = getActiveDepartmentsList();
+  if (typeof ExcelJS !== 'undefined') {
+    const blob = await buildStyledWorkbookExcelJS(
+      `Master Shift Schedule — Week ${wkExport}`,
+      [{ weekStart: wkExport, departments: list }],
+      'ALL'
+    );
+    downloadBlob(blob, `Master_Shift_Schedule_${wkExport}.xlsx`);
+    showToast('Colored Excel (.xlsx) exported!');
+    return;
+  }
   const dates = getDateLabels(wkExport);
   const rows = [];
-  getActiveDepartmentsList().forEach(dept => {
+  list.forEach(dept => {
     rows.push(['Date', ...dates, 'NUMBERPHONE']);
     rows.push([dept.name, ...DAYS, '']);
     dept.employees.forEach(emp => {
@@ -1603,22 +1849,10 @@ function exportExcel() {
     });
     rows.push([]);
   });
-
-  if (typeof XLSX !== 'undefined') {
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{wch:16},{wch:24},{wch:16},{wch:16},{wch:16},{wch:16},{wch:16},{wch:24},{wch:18}];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'MASTER');
-    XLSX.writeFile(wb, `Master_Shift_Schedule_${db.startDate}.xlsx`);
-  } else {
-    const csv = rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Master_Shift_Schedule_${db.startDate}.csv`;
-    a.click();
-  }
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'MASTER');
+  XLSX.writeFile(wb, `Master_Shift_Schedule_${wkExport}.xlsx`);
 }
 
 
@@ -1786,6 +2020,14 @@ function exportDateRangeExcel() {
     rows.push([]);
   });
 
+  if (typeof ExcelJS !== 'undefined') {
+    buildStyledWorkbookExcelJS(`Shift Schedule Report: ${fromStr} to ${toStr}`, weeks, deptFilter)
+      .then(blob => {
+        downloadBlob(blob, `Shift_Report_${fromStr}_to_${toStr}.xlsx`);
+        showToast('Colored Range Excel (.xlsx) exported!');
+      });
+    return;
+  }
   if (typeof XLSX !== 'undefined') {
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{wch:16},{wch:22},{wch:16},{wch:16},{wch:16},{wch:16},{wch:16},{wch:22},{wch:18}];
