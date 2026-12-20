@@ -673,7 +673,7 @@
 <div id="toast">Saved!</div>
 
 <script>
-const STORAGE_KEY = 'shift_schedule_db_v14';
+const STORAGE_KEY = 'shift_schedule_db_v15';
 const ADMIN_PASS_KEY = 'shift_schedule_admin_pass_v1';
 const RETENTION_MONTHS = 3;
 
@@ -1064,8 +1064,9 @@ async function doLogin() {
 
   // If user entered an email, authenticate with Google Firebase Auth first
   if (email) {
+    const cleanPass = (pass || '').trim();
     try {
-      await window.firebaseSignInIfEmail(email, pass);
+      await window.firebaseSignInIfEmail(email, cleanPass);
       err.style.display = 'none';
       window.doLoginLocalAfterAuth(email);
       return;
@@ -1849,13 +1850,13 @@ populateLoginDropdown();
   } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyCcypQML3lTd17D9mEIwpWKAdNABIz4tcU",
-    authDomain: "database-employees-b96d3.firebaseapp.com",
-    projectId: "database-employees-b96d3",
-    storageBucket: "database-employees-b96d3.firebasestorage.app",
-    messagingSenderId: "169757934716",
-    appId: "1:169757934716:web:aee59513a9720dd96235f9",
-    measurementId: "G-SH5R1Y929Z"
+    apiKey: "AIzaSyDVkfBt7GPVSj7jQJpP0gn9OV3bViSTKD8",
+    authDomain: "dbempless.firebaseapp.com",
+    projectId: "dbempless",
+    storageBucket: "dbempless.firebasestorage.app",
+    messagingSenderId: "207721392442",
+    appId: "1:207721392442:web:ebe10b62f7770309f0c803",
+    measurementId: "G-2E6X0JCCWF"
   };
 
   const app = initializeApp(firebaseConfig);
@@ -1900,7 +1901,7 @@ populateLoginDropdown();
       setCloudStatus(`☁️ ${user.email}`, "rgba(21, 128, 61, 0.55)");
     }
   });
-  const scheduleDocRef = doc(fsdb, "schedules", "main_db_v14");
+  const scheduleDocRef = doc(fsdb, "schedules", "main_db_v15");
 
   let isApplyingRemote = false;
   let saveTimer = null;
