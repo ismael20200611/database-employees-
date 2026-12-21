@@ -206,7 +206,54 @@
     font-size: 14px;
     color: var(--primary);
   }
-  .table-wrap { overflow-x: auto; }
+
+  /* Vertical scroll container for tables + responsive mobile/iPad support */
+  .table-wrap {
+    max-height: 460px;
+    overflow-y: auto;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+  }
+  table.schedule-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--hdr-bg);
+  }
+  table.schedule-table tr.date-row th {
+    top: 0;
+    z-index: 4;
+    background: #f1f5f9;
+  }
+  table.schedule-table tr.day-row th {
+    top: 30px;
+    z-index: 3;
+    background: var(--hdr-bg);
+  }
+
+  @media (max-width: 1024px) {
+    .topbar, .toolbar, .content { padding-left: 12px; padding-right: 12px; }
+    .table-wrap { max-height: 62vh; }
+    table.schedule-table { min-width: 780px; }
+    table.schedule-table th:first-child,
+    table.schedule-table td.name-cell {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #f8fafc !important;
+      box-shadow: 2px 0 5px rgba(0,0,0,0.08);
+    }
+    table.schedule-table thead th:first-child { z-index: 5; }
+    .q-btn, .btn { min-height: 42px; }
+  }
+
+  @media (max-width: 640px) {
+    .topbar-actions, .toolbar-group { width: 100%; }
+    .toolbar-group input, .toolbar-group select { flex: 1 1 140px; }
+    .modal-box { padding: 14px; border-radius: 14px; }
+  }
+
   table.schedule-table {
     width: 100%;
     border-collapse: collapse;
@@ -541,6 +588,32 @@
         <div class="admin-field" style="flex-direction:row;align-items:center;gap:6px;">
           <select id="itDeleteDeptSelect"></select>
           <button class="btn btn-danger" onclick="itDeleteDepartmentBySelect()">🗑️ سڕینەوەی بەش بە تەواوی</button>
+        </div>
+      </div>
+      <div style="border-top:1px dashed var(--border);padding-top:10px;">
+        <strong style="color:#1e3a5f;font-size:13.5px;display:block;margin-bottom:6px;">🛠️ نوێکردنەوەی گشتگیری زانیاریی کارمەندان (Update Employee Info Across All Weeks)</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+          <div class="admin-field">
+            <label>بەش (Select Dept)</label>
+            <select id="bulkDeptSelect" onchange="populateBulkEmpSelect()"></select>
+          </div>
+          <div class="admin-field">
+            <label>کارمەند (Select Employee)</label>
+            <select id="bulkEmpSelect" onchange="loadBulkEmpFields()"></select>
+          </div>
+          <div class="admin-field">
+            <label>ناوی نوێ (New Name)</label>
+            <input type="text" id="bulkEmpName" placeholder="New Name" style="width:165px;">
+          </div>
+          <div class="admin-field">
+            <label>ژمارەی مۆبایل (Phone)</label>
+            <input type="text" id="bulkEmpPhone" placeholder="+9647XXXXXXXXX" style="width:160px;">
+          </div>
+          <div class="admin-field">
+            <label>ئیمەیڵی کۆمپانیا (Company Email)</label>
+            <input type="email" id="bulkEmpEmail" placeholder="name@company.com" style="width:195px;">
+          </div>
+          <button class="btn btn-success" onclick="itUpdateEmployeeAcrossAllWeeks()">نوێکردنەوە لە هەموو خشتەکان</button>
         </div>
       </div>
       <div style="border-top:1px dashed var(--border);padding-top:10px;">
@@ -1260,9 +1333,93 @@ function renderITGovernancePanel() {
     if (cur && [...rosSel.options].some(o => o.value === cur)) rosSel.value = cur;
     renderRosterList();
   }
+  const bulkSel = document.getElementById('bulkDeptSelect');
+  if (bulkSel) {
+    const cur = bulkSel.value;
+    bulkSel.innerHTML = '';
+    (db.departments || []).forEach(d => {
+      const o = document.createElement('option');
+      o.value = d.name;
+      o.textContent = d.name;
+      bulkSel.appendChild(o);
+    });
+    if (cur && [...bulkSel.options].some(o => o.value === cur)) bulkSel.value = cur;
+    populateBulkEmpSelect();
+  }
   applyPenaltyDurationPreset();
   renderPenaltiesTable();
 }
+
+function populateBulkEmpSelect() {
+  const deptName = document.getElementById('bulkDeptSelect')?.value;
+  const empSel = document.getElementById('bulkEmpSelect');
+  if (!empSel) return;
+  empSel.innerHTML = '';
+  const dept = (db.departments || []).find(d => d.name === deptName) || getActiveDepartmentsList().find(d => d.name === deptName);
+  (dept?.employees || []).forEach((emp, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = `${idx + 1}. ${emp.name} (${emp.phone || '-'})`;
+    empSel.appendChild(opt);
+  });
+  loadBulkEmpFields();
+}
+
+function loadBulkEmpFields() {
+  const deptName = document.getElementById('bulkDeptSelect')?.value;
+  const eIdx = Number(document.getElementById('bulkEmpSelect')?.value || 0);
+  const dept = (db.departments || []).find(d => d.name === deptName) || getActiveDepartmentsList().find(d => d.name === deptName);
+  const emp = dept?.employees?.[eIdx];
+  if (!emp) return;
+  const nEl = document.getElementById('bulkEmpName');
+  const pEl = document.getElementById('bulkEmpPhone');
+  const eEl = document.getElementById('bulkEmpEmail');
+  if (nEl) nEl.value = emp.name || '';
+  if (pEl) pEl.value = emp.phone || '';
+  if (eEl) eEl.value = emp.email || '';
+}
+
+function itUpdateEmployeeAcrossAllWeeks() {
+  if (!isITManager()) {
+    alert('تەنیا IT Manager دەسەڵاتی نوێکردنەوەی زانیاریی کارمەندی هەیە!');
+    return;
+  }
+  const deptName = document.getElementById('bulkDeptSelect')?.value;
+  const eIdx = Number(document.getElementById('bulkEmpSelect')?.value);
+  const newName = (document.getElementById('bulkEmpName')?.value || '').trim();
+  const newPhone = (document.getElementById('bulkEmpPhone')?.value || '').trim();
+  const newEmail = (document.getElementById('bulkEmpEmail')?.value || '').trim();
+  if (!deptName || Number.isNaN(eIdx)) return;
+
+  const updateDeptList = (depts) => {
+    if (!Array.isArray(depts)) return;
+    const d = depts.find(x => x.name === deptName);
+    if (!d || !Array.isArray(d.employees)) return;
+    const oldEmp = d.employees[eIdx];
+    const targetEmp = oldEmp || d.employees.find(emp => emp && emp.name === newName);
+    if (!targetEmp) return;
+    if (newName) targetEmp.name = newName;
+    targetEmp.phone = newPhone;
+    targetEmp.email = newEmail;
+  };
+
+  updateDeptList(db.departments);
+  if (db.weeks && typeof db.weeks === 'object') {
+    Object.keys(db.weeks).forEach(wk => {
+      updateDeptList(db.weeks[wk]?.departments);
+    });
+  }
+  if (Array.isArray(db.history)) {
+    db.history.forEach(h => updateDeptList(h?.departments));
+  }
+
+  saveDB(db);
+  populateBulkEmpSelect();
+  renderRosterList();
+  renderApp();
+  showToast(`زانیاریی ${newName || 'کارمەند'} لە هەموو خشتەکانی ${deptName} نوێکرایەوە!`);
+}
+
 
 function itSetPrimaryEmail() {
   if (!isITManager()) return;
@@ -2134,7 +2291,20 @@ function updateEmpField(deptName, eIdx, field, val) {
   }
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
+    const oldName = d.employees[eIdx].name;
     d.employees[eIdx][field] = val;
+    if (isITManager() && (field === 'name' || field === 'phone' || field === 'email')) {
+      const syncDepts = (depts) => {
+        if (!Array.isArray(depts)) return;
+        const td = depts.find(x => x.name === deptName);
+        if (!td || !Array.isArray(td.employees)) return;
+        const te = td.employees[eIdx] || td.employees.find(x => x && x.name === oldName);
+        if (te) te[field] = val;
+      };
+      syncDepts(db.departments);
+      if (db.weeks) Object.keys(db.weeks).forEach(wk => syncDepts(db.weeks[wk]?.departments));
+      if (Array.isArray(db.history)) db.history.forEach(h => syncDepts(h?.departments));
+    }
     saveDB(db);
     showToast('Saved');
   }
