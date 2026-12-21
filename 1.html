@@ -491,6 +491,80 @@
   </div>
 
   <div class="content">
+    <!-- IT MANAGER ONLY -->
+    <div id="itManagerPanel" class="admin-panel" style="display:none;flex-direction:column;align-items:stretch;gap:14px;border:2px solid #0f172a;background:#f8fafc;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+        <strong style="color:#0f172a;font-size:15px;">🛡️ IT MANAGER CONTROL CENTER</strong>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#1e3a5f;cursor:pointer;">
+          <input type="checkbox" id="itAllowNewEmailToggle" onchange="toggleAllowNewEmailLogin(this.checked)">
+          ڕێگەدان بە چوونەژوورەوەی ئیمەیڵی نوێ
+        </label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field">
+          <label>Block Username / Email</label>
+          <input type="text" id="itBlockTarget" placeholder="admin@gmail.com or ali_cg">
+        </div>
+        <button class="btn btn-danger" onclick="itBlockIdentifier()">🚫 Block</button>
+        <button class="btn btn-outline" onclick="itUnblockIdentifier()">✅ Unblock</button>
+        <div class="admin-field" style="margin-left:12px;">
+          <label>Approve Email for Login</label>
+          <input type="text" id="itApproveEmailInput" placeholder="user@gmail.com">
+        </div>
+        <button class="btn btn-success" onclick="itApproveEmail()">+ Approve Email</button>
+      </div>
+      <div id="itAccessLists" style="font-size:12px;color:var(--muted);line-height:1.7;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--border);padding-top:10px;">
+        <button class="btn btn-danger" onclick="itWipeShiftDataKeepRoster()">🧹 سڕینەوەی هەموو داتاکان (بێ دەستکاری ناو و ژمارە)</button>
+        <div class="admin-field" style="flex-direction:row;align-items:center;gap:6px;">
+          <select id="itDeleteDeptSelect"></select>
+          <button class="btn btn-danger" onclick="itDeleteDepartmentBySelect()">🗑️ سڕینەوەی بەش بە تەواوی</button>
+        </div>
+      </div>
+      <div style="border-top:1px dashed var(--border);padding-top:10px;">
+        <strong style="color:#991b1b;font-size:13.5px;display:block;margin-bottom:8px;">⚖️ لیستی سزادانی کارمەندان (قەدەغەکردنی OFF / VACATION / کات)</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px;">
+          <div class="admin-field">
+            <label>بەش</label>
+            <select id="penDeptSelect" onchange="populatePenaltyEmpSelect()"></select>
+          </div>
+          <div class="admin-field">
+            <label>کارمەند</label>
+            <select id="penEmpSelect"></select>
+          </div>
+          <div class="admin-field">
+            <label>ماوە</label>
+            <select id="penDurationSelect" onchange="applyPenaltyDurationPreset()">
+              <option value="7">١ هەفتە (7d)</option>
+              <option value="14">٢ هەفتە (14d)</option>
+              <option value="30" selected>١ مانگ (30d)</option>
+              <option value="90">٣ مانگ (90d)</option>
+              <option value="custom">بەروار</option>
+            </select>
+          </div>
+          <div class="admin-field">
+            <label>تا بەرواری</label>
+            <input type="date" id="penUntilDate">
+          </div>
+          <div class="admin-field">
+            <label>هۆکار</label>
+            <input type="text" id="penReason" placeholder="Penalty">
+          </div>
+          <button class="btn btn-danger" onclick="addPenaltyRule()">+ سزادان</button>
+        </div>
+        <div class="table-wrap">
+          <table class="schedule-table" style="min-width:650px;">
+            <thead>
+              <tr class="day-row">
+                <th>Dept</th><th>Employee</th><th>Until Date</th><th>Reason</th><th>Status</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="penaltiesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Admin Only Controls -->
     <div id="adminPanel" class="admin-panel" style="display:none;">
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
@@ -515,6 +589,16 @@
           <label>Planning Window</label>
           <span style="padding:7px 10px;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;font-weight:600;">Admin: تا ٣ مانگ داهاتوو (١٣ هەفتە)</span>
         </div>
+      </div>
+      <div id="adminEditColorLegend" style="width:100%;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11.5px;">
+        <strong style="color:var(--primary);margin-left:4px;">تێبینی ٧ ڕەنگی دەستکاری (تەنیا Admin):</strong>
+        <span style="padding:3px 8px;border-radius:4px;background:#DBEAFE;color:#1E3A8A;border:1px solid #93C5FD;font-weight:700;">١</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#DCFCE7;color:#14532D;border:1px solid #86EFAC;font-weight:700;">٢</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#FEF3C7;color:#78350F;border:1px solid #FCD34D;font-weight:700;">٣</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#F3E8FF;color:#581C87;border:1px solid #D8B4FE;font-weight:700;">٤</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#FFE4E6;color:#881337;border:1px solid #FDA4AF;font-weight:700;">٥</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#CCFBF1;color:#134E4A;border:1px solid #5EEAD4;font-weight:700;">٦</span>
+        <span style="padding:3px 8px;border-radius:4px;background:#FFEDD5;color:#7C2D12;border:1px solid #FDBA74;font-weight:700;">٧</span>
       </div>
       <div style="width:100%;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);">
         <span id="retentionStatus">Retention: مانگی ئێستا + ٢ مانگی پێشوو دەمێننەوە</span>
@@ -623,8 +707,14 @@
     <div class="modal-section">
       <span class="modal-label">١. هەڵبژاردنی خێرا (پشوو / مۆڵەت)</span>
       <div class="quick-grid">
-        <button class="q-btn off" onclick="applyQuickValue('OFF')">🔴 OFF</button>
-        <button class="q-btn vac" onclick="applyQuickValue('VACATION')">🟡 VACATION</button>
+        <button class="q-btn off" onclick="applyQuickValue('OFF')">🔴 OFF (ئەم هەفتەیە)</button>
+        <button class="q-btn off" onclick="showOffDatePicker()">📅 OFF (هەفتەی تر / بەروار)</button>
+        <button class="q-btn vac" style="grid-column: span 2;" onclick="applyQuickValue('VACATION')">🟡 VACATION</button>
+      </div>
+      <div id="offDateWrap" style="display:none;margin-top:10px;padding:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">
+        <span class="modal-label" style="color:#991b1b;">بەرواری OFFی هەفتەی پێشتر یان داهاتوو هەڵبژێرە</span>
+        <input type="date" id="smOffDate" onchange="updateOffDatePreview()" style="width:100%;padding:9px;border:1.5px solid #fca5a5;border-radius:8px;font-size:14px;margin-bottom:8px;">
+        <button class="btn btn-danger btn-full" onclick="saveOffWithDate()">Save OFF + Date</button>
       </div>
     </div>
 
@@ -982,6 +1072,7 @@ function renderUsersTable() {
 }
 
 function addUserAccount() {
+  if (!isITManager()) { alert('تەنیا IT Manager دەسەڵاتی زیادکردنی بەکارهێنەری هەیە!'); return; }
   ensureUsersDB(db);
   const username = (document.getElementById('newUserName').value || '').trim();
   const password = (document.getElementById('newUserPass').value || '').trim() || '1234';
@@ -1007,6 +1098,7 @@ function deleteUserAccount(idx) {
 }
 
 function updateAdminPassword() {
+  if (!isITManager()) { alert('تەنیا IT Manager دەسەڵاتی گۆڕینی پاسۆردی هەیە!'); return; }
   const inp = document.getElementById('newAdminPassInput');
   const val = (inp && inp.value || '').trim();
   if (!val) { alert('پاسۆردی نوێ بنووسە'); return; }
@@ -1022,8 +1114,73 @@ function updateAdminPassword() {
 
 
 
-let currentRole = 'EDITOR'; // 'ADMIN' | 'EDITOR' | 'VIEWER'
+let currentRole = 'EDITOR'; // 'IT_MANAGER' | 'ADMIN' | 'EDITOR' | 'VIEWER'
 let currentDeptScope = null; // dept name or 'ALL'
+const IT_MANAGER_PASS_KEY = 'shift_schedule_it_pass_v1';
+
+function ensureGovernanceDB(targetDB) {
+  ensureUsersDB(targetDB);
+  if (!Array.isArray(targetDB.blockedUsers)) targetDB.blockedUsers = [];
+  if (!Array.isArray(targetDB.blockedEmails)) targetDB.blockedEmails = [];
+  if (typeof targetDB.allowNewEmailLogin !== 'boolean') targetDB.allowNewEmailLogin = false;
+  if (!Array.isArray(targetDB.allowedEmails)) targetDB.allowedEmails = ['admin@gmail.com'];
+  if (!Array.isArray(targetDB.penalties)) targetDB.penalties = [];
+  if (!targetDB.itPass) targetDB.itPass = localStorage.getItem(IT_MANAGER_PASS_KEY) || 'it1234';
+}
+
+function isITManager() { return currentRole === 'IT_MANAGER'; }
+function isAdminRole() { return currentRole === 'ADMIN'; }
+function isPrivilegedStaff() { return currentRole === 'IT_MANAGER' || currentRole === 'ADMIN'; }
+
+function isUserBlocked(identifier) {
+  ensureGovernanceDB(db);
+  const id = String(identifier || '').trim().toLowerCase();
+  if (!id) return false;
+  return db.blockedUsers.some(u => String(u).toLowerCase() === id)
+      || db.blockedEmails.some(e => String(e).toLowerCase() === id);
+}
+
+function isEmailAllowedForLogin(email) {
+  ensureGovernanceDB(db);
+  const em = String(email || '').trim().toLowerCase();
+  if (!em) return true;
+  if (isUserBlocked(em)) return false;
+  if (db.allowNewEmailLogin) return true;
+  return db.allowedEmails.some(a => String(a).toLowerCase() === em)
+      || (db.users || []).some(u => String(u.username).toLowerCase() === em);
+}
+
+function getActivePenalty(deptName, eIdx, weekKey = null) {
+  ensureGovernanceDB(db);
+  const refDate = parseYMD(weekKey || activeWeekKey || db.startDate);
+  const refMs = refDate.getTime();
+  return (db.penalties || []).find(p => {
+    if (!p || !p.active) return false;
+    if (p.dept !== deptName || Number(p.eIdx) !== Number(eIdx)) return false;
+    if (!p.untilDate) return true;
+    const untilD = parseYMD(p.untilDate);
+    untilD.setHours(23, 59, 59, 999);
+    return refMs <= untilD.getTime();
+  }) || null;
+}
+
+function purgeExpiredPenalties() {
+  ensureGovernanceDB(db);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  let changed = false;
+  db.penalties.forEach(p => {
+    if (p && p.active && p.untilDate) {
+      const untilD = parseYMD(p.untilDate);
+      untilD.setHours(23, 59, 59, 999);
+      if (now.getTime() > untilD.getTime()) {
+        p.active = false;
+        changed = true;
+      }
+    }
+  });
+  return changed;
+}
 
 function ensureUsersDB(targetDB) {
   if (!Array.isArray(targetDB.users) || targetDB.users.length === 0) {
@@ -1033,6 +1190,44 @@ function ensureUsersDB(targetDB) {
     ];
   }
 }
+
+
+function renderITGovernancePanel() {
+  ensureGovernanceDB(db);
+  const toggle = document.getElementById('itAllowNewEmailToggle');
+  if (toggle) toggle.checked = Boolean(db.allowNewEmailLogin);
+  const listsEl = document.getElementById('itAccessLists');
+  if (listsEl) {
+    listsEl.innerHTML = `<strong>Blocked:</strong> ${(db.blockedUsers || []).concat(db.blockedEmails || []).join(', ') || 'None'}<br><strong>Approved Emails:</strong> ${(db.allowedEmails || []).join(', ') || 'None'}`;
+  }
+  const delSel = document.getElementById('itDeleteDeptSelect');
+  if (delSel) {
+    delSel.innerHTML = '';
+    (db.departments || []).forEach(d => { const o = document.createElement('option'); o.value = d.name; o.textContent = d.name; delSel.appendChild(o); });
+  }
+  const penDeptSel = document.getElementById('penDeptSelect');
+  if (penDeptSel) {
+    const cur = penDeptSel.value;
+    penDeptSel.innerHTML = '';
+    (db.departments || []).forEach(d => { const o = document.createElement('option'); o.value = d.name; o.textContent = d.name; penDeptSel.appendChild(o); });
+    if (cur && [...penDeptSel.options].some(o => o.value === cur)) penDeptSel.value = cur;
+    populatePenaltyEmpSelect();
+  }
+  applyPenaltyDurationPreset();
+  renderPenaltiesTable();
+}
+function toggleAllowNewEmailLogin(checked) { if (!isITManager()) return; ensureGovernanceDB(db); db.allowNewEmailLogin = Boolean(checked); saveDB(db); renderITGovernancePanel(); }
+function itBlockIdentifier() { if (!isITManager()) return; ensureGovernanceDB(db); const raw = (document.getElementById('itBlockTarget').value || '').trim().toLowerCase(); if (!raw) return; if (raw.includes('@')) { if (!db.blockedEmails.includes(raw)) db.blockedEmails.push(raw); } else { if (!db.blockedUsers.includes(raw)) db.blockedUsers.push(raw); } saveDB(db); document.getElementById('itBlockTarget').value = ''; renderITGovernancePanel(); showToast(`Blocked ${raw}`); }
+function itUnblockIdentifier() { if (!isITManager()) return; ensureGovernanceDB(db); const raw = (document.getElementById('itBlockTarget').value || '').trim().toLowerCase(); if (!raw) return; db.blockedEmails = db.blockedEmails.filter(x => x.toLowerCase() !== raw); db.blockedUsers = db.blockedUsers.filter(x => x.toLowerCase() !== raw); saveDB(db); document.getElementById('itBlockTarget').value = ''; renderITGovernancePanel(); showToast(`Unblocked ${raw}`); }
+function itApproveEmail() { if (!isITManager()) return; ensureGovernanceDB(db); const em = (document.getElementById('itApproveEmailInput').value || '').trim().toLowerCase(); if (!em) return; if (!db.allowedEmails.includes(em)) db.allowedEmails.push(em); db.blockedEmails = db.blockedEmails.filter(x => x.toLowerCase() !== em); saveDB(db); document.getElementById('itApproveEmailInput').value = ''; renderITGovernancePanel(); showToast(`Approved ${em}`); }
+function itWipeShiftDataKeepRoster() { if (!isITManager()) return; if (!confirm('هەموو کاتەکانی دەوام دەسڕدرێنەوە بەڵام ناو و ژمارەی کارمەند دەمێننەوە. دڵنیایت؟')) return; const wipe = (depts) => (depts || []).forEach(d => { (d.employees || []).forEach(emp => { emp.shifts = ['', '', '', '', '', '', '']; }); d.editTracker = { nextColorIdx: 0, cellColors: {} }; }); wipe(db.departments); Object.keys(db.weeks || {}).forEach(k => wipe(db.weeks[k].departments)); saveDB(db); renderApp(); showToast('Shift data wiped; roster kept'); }
+function itDeleteDepartmentBySelect() { if (!isITManager()) return; const sel = document.getElementById('itDeleteDeptSelect'); if (sel && sel.value) { deleteDepartment(sel.value); renderITGovernancePanel(); } }
+function populatePenaltyEmpSelect() { const deptName = document.getElementById('penDeptSelect')?.value; const empSel = document.getElementById('penEmpSelect'); if (!empSel) return; empSel.innerHTML = ''; const dept = (db.departments || []).find(d => d.name === deptName); (dept?.employees || []).forEach((emp, idx) => { const o = document.createElement('option'); o.value = String(idx); o.textContent = `${idx + 1}. ${emp.name}`; empSel.appendChild(o); }); }
+function applyPenaltyDurationPreset() { const preset = document.getElementById('penDurationSelect')?.value; const dtInput = document.getElementById('penUntilDate'); if (!dtInput || preset === 'custom') return; const d = new Date(); d.setDate(d.getDate() + Number(preset || 30)); dtInput.value = formatYMD(d); }
+function addPenaltyRule() { if (!isITManager()) return; ensureGovernanceDB(db); const dept = document.getElementById('penDeptSelect').value; const eIdx = Number(document.getElementById('penEmpSelect').value); const untilDate = document.getElementById('penUntilDate').value; const reason = (document.getElementById('penReason').value || 'Penalty').trim(); const deptObj = (db.departments || []).find(d => d.name === dept); const empName = deptObj?.employees?.[eIdx]?.name || `EMP ${eIdx + 1}`; db.penalties.unshift({ id: 'pen_' + Date.now(), dept, eIdx, empName, untilDate, reason, active: true }); saveDB(db); document.getElementById('penReason').value = ''; renderPenaltiesTable(); renderApp(); showToast(`Penalty added for ${empName}`); }
+function togglePenaltyActive(id) { if (!isITManager()) return; ensureGovernanceDB(db); const p = db.penalties.find(x => x.id === id); if (!p) return; p.active = !p.active; saveDB(db); renderPenaltiesTable(); renderApp(); showToast(p.active ? 'Penalty active' : 'Penalty lifted'); }
+function deletePenaltyRule(id) { if (!isITManager()) return; ensureGovernanceDB(db); db.penalties = db.penalties.filter(x => x.id !== id); saveDB(db); renderPenaltiesTable(); renderApp(); showToast('Penalty deleted'); }
+function renderPenaltiesTable() { ensureGovernanceDB(db); const tbody = document.getElementById('penaltiesTableBody'); if (!tbody) return; tbody.innerHTML = ''; (db.penalties || []).forEach(p => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${escapeHtml(p.dept)}</td><td>${escapeHtml(p.empName)}</td><td>${escapeHtml(p.untilDate || '-')}</td><td>${escapeHtml(p.reason || '')}</td><td style="color:${p.active ? '#991b1b' : '#166534'};font-weight:700;">${p.active ? 'ACTIVE' : 'LIFTED'}</td><td style="display:flex;gap:4px;justify-content:center;"><button class="btn btn-outline" style="padding:3px 8px;font-size:11px;" onclick="togglePenaltyActive('${p.id}')">${p.active ? 'Lift' : 'Re-apply'}</button><button class="btn btn-danger" style="padding:3px 8px;font-size:11px;" onclick="deletePenaltyRule('${p.id}')">✕</button></td>`; tbody.appendChild(tr); }); }
 
 function populateLoginDropdown() {
   ensureUsersDB(db);
@@ -1055,9 +1250,14 @@ function populateLoginDropdown() {
     sel.appendChild(opt);
   });
 
+  const itOpt = document.createElement('option');
+  itOpt.value = '__IT_MANAGER__';
+  itOpt.textContent = '🛡️ IT MANAGER (Full System Control)';
+  sel.appendChild(itOpt);
+
   const adminOpt = document.createElement('option');
   adminOpt.value = '__ADMIN__';
-  adminOpt.textContent = '★ ADMIN (Master View)';
+  adminOpt.textContent = '★ ADMIN (Schedule View)';
   sel.appendChild(adminOpt);
 }
 
@@ -1068,6 +1268,23 @@ async function doLogin() {
   const selected = document.getElementById('loginDept').value;
   const pass = document.getElementById('loginPass').value;
   const err = document.getElementById('loginError');
+
+  ensureGovernanceDB(db);
+  if (email && !isEmailAllowedForLogin(email)) {
+    err.textContent = 'ئەم ئیمەیڵە بلۆک کراوە یان لەلایەن IT Manager پەسەند نەکراوە!';
+    err.style.display = 'block';
+    return;
+  }
+  if (selected.startsWith('USER:') && isUserBlocked(selected.slice(5))) {
+    err.textContent = 'ئەم بەکارهێنەرە لەلایەن IT Manager بلۆک کراوە!';
+    err.style.display = 'block';
+    return;
+  }
+  if (selected === '__ADMIN__' && isUserBlocked('admin')) {
+    err.textContent = 'هەژماری ADMIN لەلایەن IT Manager بلۆک کراوە!';
+    err.style.display = 'block';
+    return;
+  }
 
   // If user entered an email, authenticate with Google Firebase Auth first
   if (email) {
@@ -1084,6 +1301,15 @@ async function doLogin() {
     }
   }
   const adminPass = localStorage.getItem(ADMIN_PASS_KEY) || 'admin123';
+
+  if (selected === '__IT_MANAGER__') {
+    const itPass = db.itPass || localStorage.getItem(IT_MANAGER_PASS_KEY) || 'it1234';
+    if (pass === itPass) {
+      currentUser = 'IT_MANAGER'; currentRole = 'IT_MANAGER'; currentDeptScope = 'ALL';
+      err.style.display = 'none'; openApp();
+    } else { err.style.display = 'block'; }
+    return;
+  }
 
   if (selected === '__ADMIN__') {
     if (pass === adminPass) {
@@ -1207,6 +1433,16 @@ function openShiftModal(deptName, eIdx, dIdx) {
     document.getElementById('smRefDate').value = '';
   }
   document.getElementById('smDateWrap').style.display = smState.adj ? 'block' : 'none';
+  const offWrap = document.getElementById('offDateWrap');
+  if (offWrap) offWrap.style.display = 'none';
+  const offDtMatch = curVal.match(/^OFF\s+(\d{2}\/\d{2}\/\d{4})/i);
+  if (offDtMatch) {
+    const [dd, mm, yyyy] = offDtMatch[1].split('/');
+    document.getElementById('smOffDate').value = `${yyyy}-${mm}-${dd}`;
+    if (offWrap) offWrap.style.display = 'block';
+  } else {
+    document.getElementById('smOffDate').value = '';
+  }
 
   updateShiftPreview(curVal === 'OFF' || curVal === 'VACATION' ? curVal : null);
   document.getElementById('shiftModal').classList.add('open');
@@ -1267,6 +1503,29 @@ function updateShiftPreview(overrideText = null) {
   prev.textContent = text;
 }
 
+function showOffDatePicker() {
+  const wrap = document.getElementById('offDateWrap');
+  if (wrap) wrap.style.display = 'block';
+  updateOffDatePreview();
+}
+
+function updateOffDatePreview() {
+  const dt = document.getElementById('smOffDate').value;
+  if (dt) {
+    document.getElementById('smPreview').textContent = `OFF ${formatRefDateDDMMYYYY(dt)}`;
+  } else {
+    document.getElementById('smPreview').textContent = 'OFF';
+  }
+}
+
+function saveOffWithDate() {
+  const dt = document.getElementById('smOffDate').value;
+  const val = dt ? `OFF ${formatRefDateDDMMYYYY(dt)}` : 'OFF';
+  updateShift(smState.deptName, smState.eIdx, smState.dIdx, val);
+  closeShiftModal();
+  renderApp();
+}
+
 function applyQuickValue(val) {
   updateShift(smState.deptName, smState.eIdx, smState.dIdx, val);
   closeShiftModal();
@@ -1288,28 +1547,28 @@ function openApp() {
   document.getElementById('startDateInput').value = db.startDate;
   updateRolloverInfo();
 
-  const isAdmin = currentRole === 'ADMIN';
+  ensureGovernanceDB(db);
+  purgeExpiredPenalties();
+  const isIT = isITManager();
+  const isAdmin = isAdminRole();
+  const isPriv = isPrivilegedStaff();
   const isViewer = currentRole === 'VIEWER';
-  document.getElementById('headerTitle').textContent = isAdmin ? 'Master Shift Schedule (Admin)' : `${currentUser} (${currentDeptScope || ''})`;
-  document.getElementById('roleBadge').textContent = isAdmin ? `Admin • ${db.departments.length} Depts` : (currentDeptScope || 'Department');
+  document.getElementById('headerTitle').textContent = isIT ? 'IT MANAGER — Full System Control' : (isAdmin ? 'Master Shift Schedule (Admin)' : `${currentUser} (${currentDeptScope || ''})`);
+  document.getElementById('roleBadge').textContent = isPriv ? `${currentRole} • ${db.departments.length} Depts` : (currentDeptScope || 'Department');
   const accBadge = document.getElementById('accessBadge');
   if (accBadge) {
-    accBadge.textContent = isAdmin ? 'ADMIN' : (isViewer ? 'VIEWER (Read-Only)' : 'EDITOR');
-    accBadge.style.background = isViewer ? 'rgba(245, 158, 11, 0.35)' : 'rgba(255,255,255,0.18)';
+    accBadge.textContent = isIT ? 'IT MANAGER' : (isAdmin ? 'ADMIN (No Block/Pass)' : (isViewer ? 'VIEWER (Read-Only)' : 'EDITOR'));
+    accBadge.style.background = isIT ? 'rgba(220, 38, 38, 0.45)' : (isViewer ? 'rgba(245, 158, 11, 0.35)' : 'rgba(255,255,255,0.18)');
   }
-  document.getElementById('adminPanel').style.display = isAdmin ? 'flex' : 'none';
-  document.getElementById('userMgmtPanel').style.display = isAdmin ? 'flex' : 'none';
-  document.getElementById('dateRangePanel').style.display = isAdmin ? 'flex' : 'none';
-  if (isAdmin) {
-    initDateRangeDefaults();
-    populateRangeDeptFilter();
-  }
-  document.getElementById('btnExcel').style.display = isAdmin ? 'inline-flex' : 'none';
-  document.getElementById('btnPdf').style.display = isAdmin ? 'inline-flex' : 'none';
-  if (isAdmin) {
-    populateUserDeptSelect();
-    toggleUserDeptField();
-    renderUsersTable();
+  document.getElementById('itManagerPanel').style.display = isIT ? 'flex' : 'none';
+  document.getElementById('adminPanel').style.display = isPriv ? 'flex' : 'none';
+  document.getElementById('userMgmtPanel').style.display = isIT ? 'flex' : 'none';
+  document.getElementById('dateRangePanel').style.display = isPriv ? 'flex' : 'none';
+  if (isPriv) { initDateRangeDefaults(); populateRangeDeptFilter(); }
+  document.getElementById('btnExcel').style.display = isPriv ? 'inline-flex' : 'none';
+  document.getElementById('btnPdf').style.display = isPriv ? 'inline-flex' : 'none';
+  if (isIT) {
+    populateUserDeptSelect(); toggleUserDeptField(); renderUsersTable(); renderITGovernancePanel();
   }
 
   activeWeekKey = getWeekKey(db.startDate);
@@ -1430,7 +1689,7 @@ function updateStartDate(val) {
 
 function getCellClass(val) {
   const v = (val || '').toUpperCase().trim();
-  if (v === 'OFF') return 'cell-off';
+  if (v === 'OFF' || v.startsWith('OFF ')) return 'cell-off';
   if (v.includes('VACATION') || v.includes('VACTION')) return 'cell-vac';
   if (v.includes('UPDATE') || v.includes('+1H') || v.includes('+2H') || v.includes('+3H') || v.includes('1H+') || v.includes('2H+') || v.includes('3H+') || v.includes('-1H') || v.includes('-2H') || v.includes('-3H') || v.includes('1H-') || v.includes('2H-') || v.includes('3H-')) return 'cell-upd';
   return '';
@@ -1512,8 +1771,8 @@ function renderApp() {
     hdr.innerHTML = `
       <span class="dname">${dept.name}</span>
       <div style="display:flex;gap:6px;" class="no-print">
-        ${isViewer ? '' : `<button class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="addEmployee('${dept.name.replace(/'/g,"\\'")}')">+ Add Employee</button>`}
-        ${isAdmin ? `<button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="deleteDepartment('${dept.name.replace(/'/g,"\\'")}')">Delete Dept</button>` : ''}
+        ${isITManager() ? `<button class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="addEmployee('${dept.name.replace(/'/g,"\\'")}')">+ Add Employee</button>` : ''}
+        ${isITManager() ? `<button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="deleteDepartment('${dept.name.replace(/'/g,"\\'")}')">Delete Dept</button>` : ''}
       </div>
     `;
     block.appendChild(hdr);
@@ -1533,12 +1792,13 @@ function renderApp() {
 
     dept.employees.forEach((emp, eIdx) => {
       html += `<tr>`;
-      const empColor = getEmployeeEditColor(dept, emp, eIdx);
-      const nameStyle = empColor ? `background:#${empColor.hex};border-left:4px solid ${empColor.text};` : '';
-      html += `<td class="name-cell" style="${nameStyle}" title="${empColor ? empColor.note : 'No edits yet'}"><input class="cell-input" value="${escapeHtml(emp.name)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'name', this.value)"></td>`;
+      const activePen = getActivePenalty(dept.name, eIdx, wk); const penBadge = activePen ? `<span title="Penalty until ${activePen.untilDate}" style="background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-size:10px;margin-left:4px;">⚖️ ${activePen.untilDate || 'LOCK'}</span>` : ''; html += `<td class="name-cell"><div style="display:flex;align-items:center;"><input class="cell-input" ${isITManager() ? '' : 'readonly'} value="${escapeHtml(emp.name)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'name', this.value)">${penBadge}</div></td>`;
       emp.shifts.forEach((sh, dIdx) => {
         const cls = getCellClass(sh);
-        html += `<td class="${cls}" style="cursor:pointer;" onclick="${isViewer ? '' : `openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})`}" title="Click to choose time / OFF / VACATION / +H / -H"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
+        const editCol = getShiftCellEditColor(dept, eIdx, dIdx);
+        const editStyle = editCol ? `background:#${editCol.hex} !important;color:${editCol.text} !important;border:2px solid ${editCol.text};font-weight:700;` : '';
+        const editTitle = editCol ? `Edited (${editCol.name})` : 'Click to choose time / OFF / VACATION / +H / -H';
+        const canEditCell = !isViewer && (!activePen || isITManager()); html += `<td class="${cls}" style="cursor:${canEditCell ? 'pointer' : 'not-allowed'};${editStyle}" onclick="${canEditCell ? `openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})` : ''}" title="${activePen && !isITManager() ? `Penalized until ${activePen.untilDate}` : editTitle}"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
       });
       html += `<td class="phone-cell"><input class="cell-input" value="${escapeHtml(emp.phone)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'phone', this.value)"></td>`;
       html += `</tr>`;
@@ -1573,36 +1833,34 @@ const EDIT_COLOR_PALETTE = [
 
 function ensureDeptEditState(dept) {
   if (!dept.editTracker) {
-    dept.editTracker = { nextColorIdx: 0, empColors: {} };
+    dept.editTracker = { nextColorIdx: 0, cellColors: {} };
   }
-  if (!dept.editTracker.empColors) dept.editTracker.empColors = {};
+  if (!dept.editTracker.cellColors) dept.editTracker.cellColors = {};
   if (typeof dept.editTracker.nextColorIdx !== 'number') dept.editTracker.nextColorIdx = 0;
   return dept.editTracker;
 }
 
-function assignEmployeeEditColor(dept, emp, eIdx) {
+function assignShiftCellEditColor(dept, eIdx, dIdx) {
   const tracker = ensureDeptEditState(dept);
-  const key = (emp && emp.name) ? `${emp.name}__${eIdx}` : `emp_${eIdx}`;
-  if (!tracker.empColors[key]) {
-    const colorIdx = tracker.nextColorIdx % EDIT_COLOR_PALETTE.length;
-    tracker.empColors[key] = colorIdx;
-    tracker.nextColorIdx = (tracker.nextColorIdx + 1) % EDIT_COLOR_PALETTE.length;
-  }
-  return EDIT_COLOR_PALETTE[tracker.empColors[key]];
+  const key = `${eIdx}_${dIdx}`;
+  const colorIdx = tracker.nextColorIdx % EDIT_COLOR_PALETTE.length;
+  tracker.cellColors[key] = colorIdx;
+  tracker.nextColorIdx = (tracker.nextColorIdx + 1) % EDIT_COLOR_PALETTE.length;
+  return EDIT_COLOR_PALETTE[colorIdx];
 }
 
-function getEmployeeEditColor(dept, emp, eIdx) {
+function getShiftCellEditColor(dept, eIdx, dIdx) {
   const tracker = ensureDeptEditState(dept);
-  const key = (emp && emp.name) ? `${emp.name}__${eIdx}` : `emp_${eIdx}`;
-  if (Object.prototype.hasOwnProperty.call(tracker.empColors, key)) {
-    return EDIT_COLOR_PALETTE[tracker.empColors[key]];
+  const key = `${eIdx}_${dIdx}`;
+  if (Object.prototype.hasOwnProperty.call(tracker.cellColors, key)) {
+    return EDIT_COLOR_PALETTE[tracker.cellColors[key]];
   }
   return null;
 }
 
 function getShiftExcelArgb(val) {
   const v = (val || '').toUpperCase().trim();
-  if (v === 'OFF') return 'FFFEE2E2';
+  if (v === 'OFF' || v.startsWith('OFF ')) return 'FFFEE2E2';
   if (v.includes('VACATION') || v.includes('VACTION')) return 'FFFEF3C7';
   if (v.includes('UPDATE') || v.includes('+1H') || v.includes('+2H') || v.includes('+3H') || v.includes('1H+') || v.includes('2H+') || v.includes('3H+') || v.includes('-1H') || v.includes('-2H') || v.includes('-3H') || v.includes('1H-') || v.includes('2H-') || v.includes('3H-')) return 'FFDBEAFE';
   return 'FFFFFFFF';
@@ -1610,7 +1868,7 @@ function getShiftExcelArgb(val) {
 
 function getShiftExcelFontColor(val) {
   const v = (val || '').toUpperCase().trim();
-  if (v === 'OFF') return 'FF991B1B';
+  if (v === 'OFF' || v.startsWith('OFF ')) return 'FF991B1B';
   if (v.includes('VACATION') || v.includes('VACTION')) return 'FF92400E';
   if (v.includes('UPDATE') || v.includes('+1H') || v.includes('+2H') || v.includes('+3H') || v.includes('1H+') || v.includes('2H+') || v.includes('3H+') || v.includes('-1H') || v.includes('-2H') || v.includes('-3H') || v.includes('1H-') || v.includes('2H-') || v.includes('3H-')) return 'FF1E40AF';
   return 'FF0F172A';
@@ -1656,27 +1914,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
     if (colNumber === 9) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE4E6' } };
   });
 
-  // Side Legend Table in columns K:L (7 Edit Colors Note)
-  ws.getCell('K1').value = '7 Edit Colors Note (تێبینی دەستکاری)';
-  ws.getCell('K1').font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
-  ws.getCell('K1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-  ws.getCell('L1').value = 'Color';
-  ws.getCell('L1').font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
-  ws.getCell('L1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-
-  EDIT_COLOR_PALETTE.forEach((c, idx) => {
-    const r = idx + 2;
-    const lbl = ws.getCell(`K${r}`);
-    const swatch = ws.getCell(`L${r}`);
-    lbl.value = `${c.id}. ${c.note}`;
-    lbl.font = { size: 10, bold: true };
-    lbl.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
-    swatch.value = c.name;
-    swatch.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.argb } };
-    swatch.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    swatch.alignment = { horizontal: 'center', vertical: 'middle' };
-    swatch.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
-  });
+  // 7 Edit Colors Note is shown inside the website for Admin only (removed from Excel).
 
   let curRow = 4;
   weeksData.forEach(w => {
@@ -1715,7 +1953,6 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
 
       // Employees
       (dept.employees || []).forEach((emp, eIdx) => {
-        const editColor = getEmployeeEditColor(dept, emp, eIdx);
         const rowVals = [emp.name, ...(emp.shifts || []), emp.phone];
         const row = ws.addRow(rowVals);
         row.height = 20;
@@ -1725,13 +1962,14 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
           cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
 
           if (colNumber === 1) {
-            // Employee name gets its unique edit color ONLY if that employee was edited
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: editColor ? editColor.argb : 'FFF8FAFC' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
             cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
           } else if (colNumber >= 2 && colNumber <= 8) {
-            const shVal = (emp.shifts || [])[colNumber - 2] || '';
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: getShiftExcelArgb(shVal) } };
-            cell.font = { bold: getShiftExcelArgb(shVal) !== 'FFFFFFFF', size: 10, color: { argb: getShiftExcelFontColor(shVal) } };
+            const dIdx = colNumber - 2;
+            const shVal = (emp.shifts || [])[dIdx] || '';
+            const cellEditCol = getShiftCellEditColor(dept, eIdx, dIdx);
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cellEditCol ? cellEditCol.argb : getShiftExcelArgb(shVal) } };
+            cell.font = { bold: Boolean(cellEditCol) || getShiftExcelArgb(shVal) !== 'FFFFFFFF', size: 10, color: { argb: cellEditCol ? 'FF0F172A' : getShiftExcelFontColor(shVal) } };
           } else {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
             cell.font = { size: 10, color: { argb: 'FF0F172A' } };
@@ -1765,21 +2003,31 @@ function downloadBlob(blob, filename) {
 }
 
 function updateEmpField(deptName, eIdx, field, val) {
+  if (currentRole === 'VIEWER') return;
+  if ((field === 'name' || field === 'phone') && !isITManager()) {
+    alert('تەنیا IT Manager دەسەڵاتی گۆڕینی ناو و ژمارەی کارمەندی هەیە!');
+    renderApp();
+    return;
+  }
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
     d.employees[eIdx][field] = val;
-    const c = assignEmployeeEditColor(d, d.employees[eIdx], eIdx);
     saveDB(db);
-    renderApp();
-    showToast(`Saved (${c.name})`);
+    showToast('Saved');
   }
 }
 
 function updateShift(deptName, eIdx, dIdx, val) {
+  if (currentRole === 'VIEWER') return;
+  const pen = getActivePenalty(deptName, eIdx, activeWeekKey);
+  if (pen && !isITManager()) {
+    alert(`ئەم کارمەندە لەلایەن IT Manager سزا دراوە تا ${pen.untilDate || 'کاتی دیاریکراو'} — ناتوانیت OFF / VACATION / کات بگۆڕیت!`);
+    return;
+  }
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
     d.employees[eIdx].shifts[dIdx] = val;
-    const c = assignEmployeeEditColor(d, d.employees[eIdx], eIdx);
+    const c = assignShiftCellEditColor(d, eIdx, dIdx);
     saveDB(db);
     showToast(`Saved (${c.name})`);
   }
@@ -1800,6 +2048,7 @@ function addEmployee(deptName) {
 }
 
 function addDepartment() {
+  if (!isITManager()) { alert('تەنیا IT Manager دەسەڵاتی زیادکردنی بەشی هەیە!'); return; }
   const name = document.getElementById('newDeptName').value.trim().toUpperCase();
   const pass = document.getElementById('newDeptPass').value.trim() || '1234';
   if (!name) { alert('Please enter department name'); return; }
@@ -1815,6 +2064,7 @@ function addDepartment() {
 }
 
 function deleteDepartment(name) {
+  if (!isITManager()) { alert('تەنیا IT Manager دەسەڵاتی سڕینەوەی بەشی هەیە!'); return; }
   if (!confirm(`Delete department "${name}"?`)) return;
   const curList = getActiveDepartmentsList();
   const idx = curList.findIndex(d => d.name === name);
