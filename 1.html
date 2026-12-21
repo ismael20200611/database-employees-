@@ -436,7 +436,7 @@
     <p class="sub">بەشەکەت هەڵبژێرە و وشەی نهێنی بنووسە بۆ چوونەژوورەوە</p>
     <div class="form-group">
       <label for="loginEmail">Email (Firebase Authentication / ئیمەیڵ)</label>
-      <input type="email" id="loginEmail" value="admin@gmail.com" placeholder="admin@gmail.com">
+      <input type="email" id="loginEmail" value="" placeholder="Enter your email...">
     </div>
     <div class="form-group">
       <label for="loginDept">Select Department / هەڵبژاردنی بەش</label>
@@ -514,12 +514,52 @@
         <button class="btn btn-success" onclick="itApproveEmail()">+ Approve Email</button>
       </div>
       <div id="itAccessLists" style="font-size:12px;color:var(--muted);line-height:1.7;"></div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--border);padding-top:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border-top:1px dashed var(--border);padding-top:10px;">
+        <div class="admin-field">
+          <label>Primary IT Manager Email (ئیمەیڵی سەرەکی)</label>
+          <input type="email" id="itPrimaryEmailInput" placeholder="it@domain.com" style="width:210px;">
+        </div>
+        <button class="btn btn-primary" onclick="itSetPrimaryEmail()">Set Primary Email</button>
+        <div class="admin-field">
+          <label>IT Manager Password (تەنیا یەک پاسۆرد)</label>
+          <input type="password" id="itSinglePassInput" placeholder="New IT Pass..." style="width:160px;">
+        </div>
+        <button class="btn btn-outline" onclick="itChangeSinglePassword()">Change IT Pass</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;border-top:1px dashed var(--border);padding-top:10px;">
+        <div class="admin-field">
+          <label>بەشی نوێ (New Dept)</label>
+          <input type="text" id="newDeptName" placeholder="e.g. SOUND" style="width:150px;">
+        </div>
+        <div class="admin-field">
+          <label>پاسۆردی بەش</label>
+          <input type="text" id="newDeptPass" value="1234" style="width:110px;">
+        </div>
+        <button class="btn btn-primary" onclick="addDepartment()">+ Add Dept</button>
         <button class="btn btn-danger" onclick="itWipeShiftDataKeepRoster()">🧹 سڕینەوەی هەموو داتاکان (بێ دەستکاری ناو و ژمارە)</button>
         <div class="admin-field" style="flex-direction:row;align-items:center;gap:6px;">
           <select id="itDeleteDeptSelect"></select>
           <button class="btn btn-danger" onclick="itDeleteDepartmentBySelect()">🗑️ سڕینەوەی بەش بە تەواوی</button>
         </div>
+      </div>
+      <div style="border-top:1px dashed var(--border);padding-top:10px;">
+        <strong style="color:#1e3a5f;font-size:13px;display:block;margin-bottom:6px;">👥 زیادکردن و سڕینەوەی ناوی کارمەندان (تەنیا IT Manager)</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+          <div class="admin-field">
+            <label>بەش</label>
+            <select id="rosterDeptSelect" onchange="renderRosterList()"></select>
+          </div>
+          <div class="admin-field">
+            <label>ناوی کارمەند</label>
+            <input type="text" id="rosterEmpName" placeholder="Employee Name">
+          </div>
+          <div class="admin-field">
+            <label>ژمارە مۆبایل</label>
+            <input type="text" id="rosterEmpPhone" value="+9647XXXXXXXXX" style="width:150px;">
+          </div>
+          <button class="btn btn-success" onclick="itAddEmployeeToRoster()">+ زیادکردنی کارمەند</button>
+        </div>
+        <div id="rosterEmpList" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;"></div>
       </div>
       <div style="border-top:1px dashed var(--border);padding-top:10px;">
         <strong style="color:#991b1b;font-size:13.5px;display:block;margin-bottom:8px;">⚖️ لیستی سزادانی کارمەندان (قەدەغەکردنی OFF / VACATION / کات)</strong>
@@ -567,17 +607,7 @@
 
     <!-- Admin Only Controls -->
     <div id="adminPanel" class="admin-panel" style="display:none;">
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
-        <div class="admin-field">
-          <label>New Department Name (بەشی نوێ)</label>
-          <input type="text" id="newDeptName" placeholder="e.g. SOUND">
-        </div>
-        <div class="admin-field">
-          <label>Password (پاسۆرد)</label>
-          <input type="text" id="newDeptPass" value="1234" style="width:120px;">
-        </div>
-        <button class="btn btn-primary" onclick="addDepartment()">+ Add Department</button>
-      </div>
+
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
         <div class="admin-field">
           <label>Quick Filter (فلتەری بەش)</label>
@@ -1065,7 +1095,7 @@ function renderUsersTable() {
       <td>${escapeHtml(u.role)}</td>
       <td>${escapeHtml(u.dept || 'ALL')}</td>
       <td>${escapeHtml(u.password)}</td>
-      <td>${u.username === 'admin' ? '-' : `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteUserAccount(${idx})">Delete</button>`}</td>
+      <td>`<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteUserAccount(${idx})">Delete</button>`</td>
     `;
     tbody.appendChild(tr);
   });
@@ -1123,7 +1153,8 @@ function ensureGovernanceDB(targetDB) {
   if (!Array.isArray(targetDB.blockedUsers)) targetDB.blockedUsers = [];
   if (!Array.isArray(targetDB.blockedEmails)) targetDB.blockedEmails = [];
   if (typeof targetDB.allowNewEmailLogin !== 'boolean') targetDB.allowNewEmailLogin = false;
-  if (!Array.isArray(targetDB.allowedEmails)) targetDB.allowedEmails = ['admin@gmail.com'];
+  if (!Array.isArray(targetDB.allowedEmails)) targetDB.allowedEmails = [];
+  if (typeof targetDB.primaryITEmail !== 'string') targetDB.primaryITEmail = '';
   if (!Array.isArray(targetDB.penalties)) targetDB.penalties = [];
   if (!targetDB.itPass) targetDB.itPass = localStorage.getItem(IT_MANAGER_PASS_KEY) || 'it1234';
 }
@@ -1183,12 +1214,13 @@ function purgeExpiredPenalties() {
 }
 
 function ensureUsersDB(targetDB) {
-  if (!Array.isArray(targetDB.users) || targetDB.users.length === 0) {
-    targetDB.users = [
-      { username: 'admin', password: localStorage.getItem(ADMIN_PASS_KEY) || 'admin123', role: 'ADMIN', dept: 'ALL' },
-      { username: 'admin@gmail.com', password: localStorage.getItem(ADMIN_PASS_KEY) || 'admin123', role: 'ADMIN', dept: 'ALL' }
-    ];
+  if (!Array.isArray(targetDB.users)) {
+    targetDB.users = [];
   }
+  targetDB.users = targetDB.users.filter(u => {
+    const n = String(u && u.username || '').toLowerCase();
+    return n !== 'admin' && n !== 'admin@gmail.com';
+  });
 }
 
 
@@ -1213,9 +1245,81 @@ function renderITGovernancePanel() {
     if (cur && [...penDeptSel.options].some(o => o.value === cur)) penDeptSel.value = cur;
     populatePenaltyEmpSelect();
   }
+  const priInput = document.getElementById('itPrimaryEmailInput');
+  if (priInput) priInput.value = db.primaryITEmail || '';
+  const rosSel = document.getElementById('rosterDeptSelect');
+  if (rosSel) {
+    const cur = rosSel.value;
+    rosSel.innerHTML = '';
+    (db.departments || []).forEach(d => { const o = document.createElement('option'); o.value = d.name; o.textContent = d.name; rosSel.appendChild(o); });
+    if (cur && [...rosSel.options].some(o => o.value === cur)) rosSel.value = cur;
+    renderRosterList();
+  }
   applyPenaltyDurationPreset();
   renderPenaltiesTable();
 }
+
+function itSetPrimaryEmail() {
+  if (!isITManager()) return;
+  ensureGovernanceDB(db);
+  const em = (document.getElementById('itPrimaryEmailInput').value || '').trim().toLowerCase();
+  if (!em) return;
+  db.primaryITEmail = em;
+  if (!db.allowedEmails.includes(em)) db.allowedEmails.push(em);
+  saveDB(db);
+  renderITGovernancePanel();
+  showToast(`Primary IT Email set: ${em}`);
+}
+function itChangeSinglePassword() {
+  if (!isITManager()) return;
+  ensureGovernanceDB(db);
+  const p = (document.getElementById('itSinglePassInput').value || '').trim();
+  if (!p) return;
+  db.itPass = p;
+  localStorage.setItem(IT_MANAGER_PASS_KEY, p);
+  saveDB(db);
+  document.getElementById('itSinglePassInput').value = '';
+  showToast('IT Manager password updated');
+}
+function renderRosterList() {
+  const deptName = document.getElementById('rosterDeptSelect')?.value;
+  const wrap = document.getElementById('rosterEmpList');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  const dept = getActiveDepartmentsList().find(d => d.name === deptName);
+  (dept?.employees || []).forEach((emp, idx) => {
+    const chip = document.createElement('span');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 8px;background:#fff;border:1px solid var(--border);border-radius:6px;font-size:12px;';
+    chip.innerHTML = `${idx + 1}. <strong>${escapeHtml(emp.name)}</strong> <button class="btn btn-danger" style="padding:1px 6px;font-size:10px;" onclick="itDeleteEmployeeFromRoster('${escapeJs(deptName)}', ${idx})">✕</button>`;
+    wrap.appendChild(chip);
+  });
+}
+function itAddEmployeeToRoster() {
+  if (!isITManager()) return;
+  const deptName = document.getElementById('rosterDeptSelect')?.value;
+  const name = (document.getElementById('rosterEmpName')?.value || '').trim();
+  const phone = (document.getElementById('rosterEmpPhone')?.value || '+9647XXXXXXXXX').trim();
+  if (!deptName || !name) return;
+  const dept = getActiveDepartmentsList().find(d => d.name === deptName);
+  if (!dept) return;
+  dept.employees.push({ name, phone, shifts: ['09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','OFF','OFF'] });
+  saveDB(db);
+  document.getElementById('rosterEmpName').value = '';
+  renderRosterList();
+  renderApp();
+  showToast(`Added ${name}`);
+}
+function itDeleteEmployeeFromRoster(deptName, idx) {
+  if (!isITManager()) return;
+  const dept = getActiveDepartmentsList().find(d => d.name === deptName);
+  if (!dept || !dept.employees[idx]) return;
+  dept.employees.splice(idx, 1);
+  saveDB(db);
+  renderRosterList();
+  renderApp();
+  showToast('Employee deleted');
+}
+
 function toggleAllowNewEmailLogin(checked) { if (!isITManager()) return; ensureGovernanceDB(db); db.allowNewEmailLogin = Boolean(checked); saveDB(db); renderITGovernancePanel(); }
 function itBlockIdentifier() { if (!isITManager()) return; ensureGovernanceDB(db); const raw = (document.getElementById('itBlockTarget').value || '').trim().toLowerCase(); if (!raw) return; if (raw.includes('@')) { if (!db.blockedEmails.includes(raw)) db.blockedEmails.push(raw); } else { if (!db.blockedUsers.includes(raw)) db.blockedUsers.push(raw); } saveDB(db); document.getElementById('itBlockTarget').value = ''; renderITGovernancePanel(); showToast(`Blocked ${raw}`); }
 function itUnblockIdentifier() { if (!isITManager()) return; ensureGovernanceDB(db); const raw = (document.getElementById('itBlockTarget').value || '').trim().toLowerCase(); if (!raw) return; db.blockedEmails = db.blockedEmails.filter(x => x.toLowerCase() !== raw); db.blockedUsers = db.blockedUsers.filter(x => x.toLowerCase() !== raw); saveDB(db); document.getElementById('itBlockTarget').value = ''; renderITGovernancePanel(); showToast(`Unblocked ${raw}`); }
@@ -1255,10 +1359,7 @@ function populateLoginDropdown() {
   itOpt.textContent = '🛡️ IT MANAGER (Full System Control)';
   sel.appendChild(itOpt);
 
-  const adminOpt = document.createElement('option');
-  adminOpt.value = '__ADMIN__';
-  adminOpt.textContent = '★ ADMIN (Schedule View)';
-  sel.appendChild(adminOpt);
+
 }
 
 async function doLogin() {
@@ -2366,9 +2467,23 @@ populateLoginDropdown();
       err.style.display = 'block';
       return;
     }
+    const curDB = window.db || {};
+    ensureGovernanceDB(curDB);
+    if (!isEmailAllowedForLogin(email)) {
+      err.textContent = 'ئەم ئیمەیڵە لە لیستی ڕێگەپێدراوی IT Managerدا نییە!';
+      err.style.display = 'block';
+      return;
+    }
     try {
       await createUserWithEmailAndPassword(auth, email, pass);
       err.style.display = 'none';
+      const curDB2 = window.db || {};
+      ensureGovernanceDB(curDB2);
+      if (!curDB2.primaryITEmail) {
+        curDB2.primaryITEmail = email.toLowerCase();
+        if (!curDB2.allowedEmails.includes(email.toLowerCase())) curDB2.allowedEmails.push(email.toLowerCase());
+        saveDB(curDB2);
+      }
       showToast('هەژماری Firebase بە سەرکەوتوویی دروستکرا!');
       window.doLoginLocalAfterAuth(email);
     } catch (e) {
