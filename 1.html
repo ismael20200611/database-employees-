@@ -434,6 +434,7 @@
   <div class="login-card">
     <h1>Weekly Shift Schedule</h1>
     <p class="sub">بەشەکەت هەڵبژێرە و وشەی نهێنی بنووسە بۆ چوونەژوورەوە</p>
+    <div id="loginCloudStatus" style="text-align:center;font-size:12px;font-weight:700;margin-bottom:14px;padding:6px 10px;border-radius:8px;background:#f1f5f9;color:#334155;">☁️ Connecting Firebase...</div>
     <div class="form-group">
       <label for="loginEmail">Email (Firebase Authentication / ئیمەیڵ)</label>
       <input type="email" id="loginEmail" value="" placeholder="Enter your email...">
@@ -2447,6 +2448,8 @@ populateLoginDropdown();
     doc,
     getDoc,
     setDoc,
+    collection,
+    getDocs,
     onSnapshot
   } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -2465,7 +2468,90 @@ populateLoginDropdown();
   const auth = getAuth(app);
   const fsdb = getFirestore(app);
 
-  // Register a new user in Firebase Authentication (Email/Password)
+  const metaDocRef = doc(fsdb, "schedules", "meta_v15");
+  const legacyDocRef = doc(fsdb, "schedules", "main_db_v15");
+  const weeksColRef = collection(fsdb, "schedules_weeks_v15");
+
+  let isApplyingRemote = false;
+  let saveTimer = null;
+  let lastSyncedWeeks = {};
+
+  function setCloudStatus(text, bg = "rgba(255,255,255,0.12)") {
+    const el = document.getElementById("cloudStatus");
+    if (el) {
+      el.textContent = text;
+      el.style.background = bg;
+    }
+    const le = document.getElementById("loginCloudStatus");
+    if (le) {
+      le.textContent = text;
+      le.style.background = bg.includes("21, 128, 61") ? "#dcfce7" : (bg.includes("185, 28, 28") ? "#fee2e2" : "#e0f2fe");
+      le.style.color = bg.includes("21, 128, 61") ? "#14532d" : (bg.includes("185, 28, 28") ? "#991b1b" : "#0f172a");
+    }
+  }
+
+  function buildMetaPayload(data) {
+    ensureGovernanceDB(data);
+    return {
+      startDate: data.startDate || "2026-12-20",
+      primaryITEmail: data.primaryITEmail || "",
+      itPass: data.itPass || localStorage.getItem(IT_MANAGER_PASS_KEY) || "it1234",
+      adminPass: localStorage.getItem(ADMIN_PASS_KEY) || "admin123",
+      allowNewEmailLogin: Boolean(data.allowNewEmailLogin),
+      allowedEmails: data.allowedEmails || [],
+      blockedEmails: data.blockedEmails || [],
+      blockedUsers: data.blockedUsers || [],
+      users: data.users || [],
+      penalties: data.penalties || [],
+      history: (data.history || []).slice(0, 12),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function applyMetaToLocal(meta, targetDB) {
+    if (!meta) return;
+    ensureGovernanceDB(targetDB);
+    if (meta.startDate) targetDB.startDate = meta.startDate;
+    if (typeof meta.primaryITEmail === "string") targetDB.primaryITEmail = meta.primaryITEmail;
+    if (meta.itPass) {
+      targetDB.itPass = meta.itPass;
+      localStorage.setItem(IT_MANAGER_PASS_KEY, meta.itPass);
+    }
+    if (meta.adminPass) {
+      localStorage.setItem(ADMIN_PASS_KEY, meta.adminPass);
+    }
+    if (typeof meta.allowNewEmailLogin === "boolean") targetDB.allowNewEmailLogin = meta.allowNewEmailLogin;
+    if (Array.isArray(meta.allowedEmails)) targetDB.allowedEmails = meta.allowedEmails;
+    if (Array.isArray(meta.blockedEmails)) targetDB.blockedEmails = meta.blockedEmails;
+    if (Array.isArray(meta.blockedUsers)) targetDB.blockedUsers = meta.blockedUsers;
+    if (Array.isArray(meta.users)) targetDB.users = meta.users;
+    if (Array.isArray(meta.penalties)) targetDB.penalties = meta.penalties;
+    if (Array.isArray(meta.history)) targetDB.history = meta.history;
+  }
+
+  function refreshUI() {
+    if (typeof window.populateLoginDropdown === "function") window.populateLoginDropdown();
+    if (document.getElementById("appScreen").style.display !== "none") {
+      const activeEl = document.activeElement;
+      const isTyping = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT");
+      if (!isTyping) {
+        document.getElementById("startDateInput").value = window.db.startDate;
+        window.updateRolloverInfo();
+        if (window.isPrivilegedStaff && window.isPrivilegedStaff()) {
+          window.populateAdminFilter();
+          window.populateHistoryDropdown();
+          window.populateRangeDeptFilter();
+        }
+        if (window.isITManager && window.isITManager()) {
+          window.renderITGovernancePanel();
+          window.renderUsersTable();
+        }
+        window.populateWeekSelector();
+        window.renderApp();
+      }
+    }
+  }
+
   window.doFirebaseRegister = async function() {
     const email = (document.getElementById('loginEmail').value || '').trim().toLowerCase();
     const pass = (document.getElementById('loginPass').value || '').trim();
@@ -2504,7 +2590,6 @@ populateLoginDropdown();
     }
   };
 
-  // Helper to sign in via Firebase Auth if an email is entered
   window.firebaseSignInIfEmail = async function(email, pass) {
     if (!email) return true;
     await signInWithEmailAndPassword(auth, email, pass);
@@ -2520,20 +2605,7 @@ populateLoginDropdown();
       setCloudStatus(`☁️ ${user.email}`, "rgba(21, 128, 61, 0.55)");
     }
   });
-  const scheduleDocRef = doc(fsdb, "schedules", "main_db_v15");
 
-  let isApplyingRemote = false;
-  let saveTimer = null;
-
-  function setCloudStatus(text, bg = "rgba(255,255,255,0.12)") {
-    const el = document.getElementById("cloudStatus");
-    if (el) {
-      el.textContent = text;
-      el.style.background = bg;
-    }
-  }
-
-  // Wrap saveDB so every local save also syncs to Firestore
   const originalSaveDB = window.saveDB;
   window.saveDB = function(data) {
     originalSaveDB(data);
@@ -2542,85 +2614,128 @@ populateLoginDropdown();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       try {
-        await setDoc(scheduleDocRef, {
-          payload: JSON.stringify(data),
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
+        await setDoc(metaDocRef, buildMetaPayload(data), { merge: true });
+        const weeks = data.weeks || {};
+        const weekKeys = Object.keys(weeks);
+        for (const wk of weekKeys) {
+          const serialized = JSON.stringify(weeks[wk].departments || []);
+          if (lastSyncedWeeks[wk] === serialized) continue;
+          await setDoc(doc(weeksColRef, wk), {
+            weekStart: wk,
+            departmentsJson: serialized,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          lastSyncedWeeks[wk] = serialized;
+        }
         setCloudStatus("☁️ Cloud Synced", "rgba(21, 128, 61, 0.55)");
       } catch (err) {
         console.error("Firestore save error:", err);
-        setCloudStatus("⚠️ Offline / Local", "rgba(185, 28, 28, 0.55)");
+        setCloudStatus("⚠️ Rules / Offline", "rgba(185, 28, 28, 0.55)");
       }
-    }, 350);
+    }, 300);
   };
 
   async function initCloudSync() {
     setCloudStatus("☁️ Connecting...", "rgba(255,255,255,0.18)");
     try {
-      const snap = await getDoc(scheduleDocRef);
-      if (snap.exists() && snap.data().payload) {
-        const remoteDB = JSON.parse(snap.data().payload);
-        if (remoteDB && Array.isArray(remoteDB.departments)) {
-          isApplyingRemote = true;
-          window.db = remoteDB;
-          originalSaveDB(remoteDB);
-          if (typeof window.populateLoginDropdown === "function") window.populateLoginDropdown();
-          if (document.getElementById("appScreen").style.display !== "none") {
-            document.getElementById("startDateInput").value = window.db.startDate;
-            window.updateRolloverInfo();
-            if (window.currentUser === "ADMIN") {
-              window.populateAdminFilter();
-              window.populateHistoryDropdown();
-            }
-            window.populateWeekSelector();
-            window.renderApp();
+      const mergedDB = JSON.parse(JSON.stringify(window.db));
+      mergedDB.weeks = mergedDB.weeks || {};
+      let foundRemote = false;
+
+      // 1. Legacy single-doc fallback
+      const legacySnap = await getDoc(legacyDocRef);
+      if (legacySnap.exists() && legacySnap.data().payload) {
+        try {
+          const leg = JSON.parse(legacySnap.data().payload);
+          if (leg && Array.isArray(leg.departments)) {
+            foundRemote = true;
+            if (leg.startDate) mergedDB.startDate = leg.startDate;
+            mergedDB.departments = leg.departments;
+            if (leg.weeks) Object.assign(mergedDB.weeks, leg.weeks);
+            if (Array.isArray(leg.history)) mergedDB.history = leg.history;
+            applyMetaToLocal(leg, mergedDB);
           }
-          isApplyingRemote = false;
-          setCloudStatus("☁️ Cloud Synced", "rgba(21, 128, 61, 0.55)");
-        }
-      } else {
-        // Seed Firestore with initial local DB
-        await setDoc(scheduleDocRef, {
-          payload: JSON.stringify(window.db),
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-        setCloudStatus("☁️ Cloud Synced", "rgba(21, 128, 61, 0.55)");
+        } catch (e) {}
       }
 
-      // Live real-time listener for multi-user updates
-      onSnapshot(scheduleDocRef, (docSnap) => {
-        if (!docSnap.exists() || !docSnap.data().payload) return;
-        const incoming = docSnap.data().payload;
-        if (incoming === JSON.stringify(window.db)) return;
-        try {
-          const parsed = JSON.parse(incoming);
-          if (!parsed || !Array.isArray(parsed.departments)) return;
-          isApplyingRemote = true;
-          window.db = parsed;
-          originalSaveDB(parsed);
-          if (document.getElementById("appScreen").style.display !== "none") {
-            const activeEl = document.activeElement;
-            const isTyping = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT");
-            if (!isTyping) {
-              document.getElementById("startDateInput").value = window.db.startDate;
-              window.updateRolloverInfo();
-              if (window.currentUser === "ADMIN") {
-                window.populateAdminFilter();
-                window.populateHistoryDropdown();
-              }
-              window.populateWeekSelector();
-              window.renderApp();
+      // 2. Meta doc (settings, governance, users, penalties, passwords)
+      const metaSnap = await getDoc(metaDocRef);
+      if (metaSnap.exists()) {
+        foundRemote = true;
+        applyMetaToLocal(metaSnap.data(), mergedDB);
+      }
+
+      // 3. Per-week docs (avoids 1MB doc limit)
+      const weeksSnap = await getDocs(weeksColRef);
+      weeksSnap.forEach(docSnap => {
+        const d = docSnap.data();
+        if (d && d.weekStart && d.departmentsJson) {
+          try {
+            const depts = JSON.parse(d.departmentsJson);
+            mergedDB.weeks[d.weekStart] = { weekStart: d.weekStart, departments: depts };
+            lastSyncedWeeks[d.weekStart] = d.departmentsJson;
+            foundRemote = true;
+          } catch (e) {}
+        }
+      });
+
+      const curKey = getWeekKey(mergedDB.startDate);
+      if (mergedDB.weeks[curKey] && Array.isArray(mergedDB.weeks[curKey].departments)) {
+        mergedDB.departments = mergedDB.weeks[curKey].departments;
+      }
+
+      if (foundRemote) {
+        isApplyingRemote = true;
+        window.db = mergedDB;
+        db = mergedDB;
+        originalSaveDB(mergedDB);
+        refreshUI();
+        isApplyingRemote = false;
+        setCloudStatus("☁️ Cloud Synced", "rgba(21, 128, 61, 0.55)");
+      } else {
+        await setDoc(metaDocRef, buildMetaPayload(window.db), { merge: true });
+        setCloudStatus("☁️ Cloud Ready", "rgba(21, 128, 61, 0.55)");
+      }
+
+      // Live listeners
+      onSnapshot(metaDocRef, (snap) => {
+        if (!snap.exists()) return;
+        isApplyingRemote = true;
+        applyMetaToLocal(snap.data(), window.db);
+        originalSaveDB(window.db);
+        refreshUI();
+        isApplyingRemote = false;
+        setCloudStatus("☁️ Live Updated", "rgba(21, 128, 61, 0.55)");
+      });
+
+      onSnapshot(weeksColRef, (snap) => {
+        let changed = false;
+        snap.docChanges().forEach(ch => {
+          const d = ch.doc.data();
+          if (!d || !d.weekStart || !d.departmentsJson) return;
+          if (lastSyncedWeeks[d.weekStart] === d.departmentsJson) return;
+          try {
+            const depts = JSON.parse(d.departmentsJson);
+            window.db.weeks = window.db.weeks || {};
+            window.db.weeks[d.weekStart] = { weekStart: d.weekStart, departments: depts };
+            lastSyncedWeeks[d.weekStart] = d.departmentsJson;
+            if (d.weekStart === getWeekKey(window.db.startDate)) {
+              window.db.departments = depts;
             }
-          }
+            changed = true;
+          } catch (e) {}
+        });
+        if (changed) {
+          isApplyingRemote = true;
+          originalSaveDB(window.db);
+          refreshUI();
           isApplyingRemote = false;
           setCloudStatus("☁️ Live Updated", "rgba(21, 128, 61, 0.55)");
-        } catch (e) {
-          isApplyingRemote = false;
         }
       });
     } catch (err) {
       console.error("Firestore init error:", err);
-      setCloudStatus("⚠️ Local Only", "rgba(185, 28, 28, 0.55)");
+      setCloudStatus("⚠️ Rules / Local Only", "rgba(185, 28, 28, 0.55)");
     }
   }
 
