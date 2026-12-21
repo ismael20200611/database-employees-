@@ -1913,7 +1913,7 @@ function renderApp() {
         const editCol = getShiftCellEditColor(dept, eIdx, dIdx);
         const editStyle = editCol ? `background:#${editCol.hex} !important;color:${editCol.text} !important;border:2px solid ${editCol.text};font-weight:700;` : '';
         const editTitle = editCol ? `Edited (${editCol.name})` : 'Click to choose time / OFF / VACATION / +H / -H';
-        const canEditCell = !isViewer && (!activePen || isITManager()); html += `<td class="${cls}" style="cursor:${canEditCell ? 'pointer' : 'not-allowed'};${editStyle}" onclick="${canEditCell ? `openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})` : ''}" title="${activePen && !isITManager() ? `Penalized until ${activePen.untilDate}` : editTitle}"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
+        const canEditCell = true; html += `<td class="${cls}" style="cursor:pointer;${editStyle}" onclick="openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})" title="${editTitle}"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
       });
       html += `<td class="phone-cell"><input class="cell-input" value="${escapeHtml(emp.phone)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'phone', this.value)"></td>`;
       html += `</tr>`;
@@ -2133,12 +2133,6 @@ function updateEmpField(deptName, eIdx, field, val) {
 }
 
 function updateShift(deptName, eIdx, dIdx, val) {
-  if (currentRole === 'VIEWER') return;
-  const pen = getActivePenalty(deptName, eIdx, activeWeekKey);
-  if (pen && !isITManager()) {
-    alert(`ئەم کارمەندە لەلایەن IT Manager سزا دراوە تا ${pen.untilDate || 'کاتی دیاریکراو'} — ناتوانیت OFF / VACATION / کات بگۆڕیت!`);
-    return;
-  }
   const d = getActiveDepartmentsList().find(x => x.name === deptName);
   if (d && d.employees[eIdx]) {
     d.employees[eIdx].shifts[dIdx] = val;
