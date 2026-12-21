@@ -1338,7 +1338,12 @@ function populateLoginDropdown() {
   const sel = document.getElementById('loginDept');
   sel.innerHTML = '';
 
-  // Named user accounts first
+  const itOpt = document.createElement('option');
+  itOpt.value = '__IT_MANAGER__';
+  itOpt.textContent = '🛡️ IT MANAGER (ئیمەیڵی سەرەکی / Full System Control)';
+  sel.appendChild(itOpt);
+
+  // Named user accounts
   db.users.forEach(u => {
     const opt = document.createElement('option');
     opt.value = `USER:${u.username}`;
@@ -1353,13 +1358,6 @@ function populateLoginDropdown() {
     opt.textContent = `🏢 ${d.name} (EDITOR)`;
     sel.appendChild(opt);
   });
-
-  const itOpt = document.createElement('option');
-  itOpt.value = '__IT_MANAGER__';
-  itOpt.textContent = '🛡️ IT MANAGER (Full System Control)';
-  sel.appendChild(itOpt);
-
-
 }
 
 async function doLogin() {
@@ -1462,7 +1460,18 @@ async function doLogin() {
 
 window.doLoginLocalAfterAuth = function(email) {
   const selected = document.getElementById('loginDept').value;
-  if (selected === '__ADMIN__') {
+  const emNorm = String(email || '').trim().toLowerCase();
+  ensureGovernanceDB(db);
+  if (selected === '__IT_MANAGER__' && (!db.primaryITEmail || db.primaryITEmail === emNorm || db.allowedEmails.includes(emNorm))) {
+    if (!db.primaryITEmail && emNorm) {
+      db.primaryITEmail = emNorm;
+      if (!db.allowedEmails.includes(emNorm)) db.allowedEmails.push(emNorm);
+      saveDB(db);
+    }
+    currentUser = email || 'IT_MANAGER';
+    currentRole = 'IT_MANAGER';
+    currentDeptScope = 'ALL';
+  } else if (selected === '__ADMIN__') {
     currentUser = email || 'ADMIN';
     currentRole = 'ADMIN';
     currentDeptScope = 'ALL';
@@ -2459,8 +2468,9 @@ populateLoginDropdown();
 
   // Register a new user in Firebase Authentication (Email/Password)
   window.doFirebaseRegister = async function() {
-    const email = (document.getElementById('loginEmail').value || '').trim();
+    const email = (document.getElementById('loginEmail').value || '').trim().toLowerCase();
     const pass = (document.getElementById('loginPass').value || '').trim();
+    const selected = document.getElementById('loginDept')?.value || '';
     const err = document.getElementById('loginError');
     if (!email || pass.length < 6) {
       err.textContent = 'تکایە ئیمەیڵ بنووسە و وشەی نهێنی لانیکەم ٦ پیت بێت';
@@ -2469,7 +2479,8 @@ populateLoginDropdown();
     }
     const curDB = window.db || {};
     ensureGovernanceDB(curDB);
-    if (!isEmailAllowedForLogin(email)) {
+    const isCreatingPrimaryIT = (selected === '__IT_MANAGER__' && !curDB.primaryITEmail);
+    if (!isCreatingPrimaryIT && !isEmailAllowedForLogin(email)) {
       err.textContent = 'ئەم ئیمەیڵە لە لیستی ڕێگەپێدراوی IT Managerدا نییە!';
       err.style.display = 'block';
       return;
@@ -2479,9 +2490,11 @@ populateLoginDropdown();
       err.style.display = 'none';
       const curDB2 = window.db || {};
       ensureGovernanceDB(curDB2);
-      if (!curDB2.primaryITEmail) {
-        curDB2.primaryITEmail = email.toLowerCase();
-        if (!curDB2.allowedEmails.includes(email.toLowerCase())) curDB2.allowedEmails.push(email.toLowerCase());
+      if (!curDB2.primaryITEmail || isCreatingPrimaryIT) {
+        curDB2.primaryITEmail = email;
+        if (!curDB2.allowedEmails.includes(email)) curDB2.allowedEmails.push(email);
+        curDB2.itPass = pass;
+        localStorage.setItem(IT_MANAGER_PASS_KEY, pass);
         saveDB(curDB2);
       }
       showToast('هەژماری Firebase بە سەرکەوتوویی دروستکرا!');
