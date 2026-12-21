@@ -558,6 +558,10 @@
             <label>ژمارە مۆبایل</label>
             <input type="text" id="rosterEmpPhone" value="+9647XXXXXXXXX" style="width:150px;">
           </div>
+          <div class="admin-field">
+            <label>ئیمەیڵی کۆمپانیا</label>
+            <input type="email" id="rosterEmpEmail" placeholder="name@company.com" style="width:185px;">
+          </div>
           <button class="btn btn-success" onclick="itAddEmployeeToRoster()">+ زیادکردنی کارمەند</button>
         </div>
         <div id="rosterEmpList" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;"></div>
@@ -814,11 +818,11 @@ const DAYS = ['SAT', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FR
 
 function createDefaultEmployees() {
   return [
-    { name: 'NAME1', shifts: ['06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00'], phone: '+9647XXXXXXXXX' },
-    { name: 'NAME2', shifts: ['09:00-17:00','OFF','OFF','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00'], phone: '+9647XXXXXXXXX' },
-    { name: 'NAME3', shifts: ['UPDATE 11:00-19:00 +2H','11:00-19:00','VACATION','VACATION','VACATION','VACATION','UPDATE 11:00-19:00 -2H'], phone: '+9647XXXXXXXXX' },
-    { name: 'NAME4', shifts: ['14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00'], phone: '+9647XXXXXXXXX' },
-    { name: 'NAME5', shifts: ['17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00'], phone: '+9647XXXXXXXXX' }
+    { name: 'NAME1', shifts: ['06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00'], phone: '+9647XXXXXXXXX', email: 'name1@company.com' },
+    { name: 'NAME2', shifts: ['09:00-17:00','OFF','OFF','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00'], phone: '+9647XXXXXXXXX', email: 'name2@company.com' },
+    { name: 'NAME3', shifts: ['UPDATE 11:00-19:00 +2H','11:00-19:00','VACATION','VACATION','VACATION','VACATION','UPDATE 11:00-19:00 -2H'], phone: '+9647XXXXXXXXX', email: 'name3@company.com' },
+    { name: 'NAME4', shifts: ['14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00','14:00-22:00'], phone: '+9647XXXXXXXXX', email: 'name4@company.com' },
+    { name: 'NAME5', shifts: ['17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00','17:00-00:00'], phone: '+9647XXXXXXXXX', email: 'name5@company.com' }
   ];
 }
 
@@ -1300,10 +1304,11 @@ function itAddEmployeeToRoster() {
   const deptName = document.getElementById('rosterDeptSelect')?.value;
   const name = (document.getElementById('rosterEmpName')?.value || '').trim();
   const phone = (document.getElementById('rosterEmpPhone')?.value || '+9647XXXXXXXXX').trim();
+  const email = (document.getElementById('rosterEmpEmail')?.value || '').trim() || `${name.toLowerCase().replace(/[^a-z0-9]+/g,'.')}@company.com`;
   if (!deptName || !name) return;
   const dept = getActiveDepartmentsList().find(d => d.name === deptName);
   if (!dept) return;
-  dept.employees.push({ name, phone, shifts: ['09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','OFF','OFF'] });
+  dept.employees.push({ name, phone, email, shifts: ['09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','OFF','OFF'] });
   saveDB(db);
   document.getElementById('rosterEmpName').value = '';
   renderRosterList();
@@ -1763,15 +1768,15 @@ function viewSelectedHistory() {
     wrap.className = 'table-wrap';
     let html = `<table class="schedule-table"><thead><tr class="date-row"><th>Date</th>`;
     dates.forEach(dt => { html += `<th>${dt}</th>`; });
-    html += `<th>NUMBERPHONE</th></tr><tr class="day-row"><th>${dept.name}</th>`;
+    html += `<th>NUMBERPHONE</th><th>COMPANY EMAIL</th></tr><tr class="day-row"><th>${dept.name}</th>`;
     DAYS.forEach(day => { html += `<th>${day}</th>`; });
-    html += `<th></th></tr></thead><tbody>`;
+    html += `<th></th><th></th></tr></thead><tbody>`;
     dept.employees.forEach(emp => {
       html += `<tr><td class="name-cell">${escapeHtml(emp.name)}</td>`;
       emp.shifts.forEach(sh => {
         html += `<td class="${getCellClass(sh)}">${escapeHtml(sh)}</td>`;
       });
-      html += `<td class="phone-cell">${escapeHtml(emp.phone)}</td></tr>`;
+      html += `<td class="phone-cell">${escapeHtml(emp.phone)}</td><td class="phone-cell">${escapeHtml(emp.email || '')}</td></tr>`;
     });
     html += `</tbody></table>`;
     wrap.innerHTML = html;
@@ -1900,11 +1905,11 @@ function renderApp() {
 
     let html = `<thead><tr class="date-row"><th>Date</th>`;
     dates.forEach(dt => { html += `<th>${dt}</th>`; });
-    html += `<th>NUMBERPHONE</th></tr>`;
+    html += `<th>NUMBERPHONE</th><th>COMPANY EMAIL</th></tr>`;
 
     html += `<tr class="day-row"><th>${dept.name}</th>`;
     DAYS.forEach(day => { html += `<th>${day}</th>`; });
-    html += `<th></th></tr></thead><tbody>`;
+    html += `<th></th><th></th></tr></thead><tbody>`;
 
     dept.employees.forEach((emp, eIdx) => {
       html += `<tr>`;
@@ -1916,7 +1921,9 @@ function renderApp() {
         const editTitle = editCol ? `Edited (${editCol.name})` : 'Click to choose time / OFF / VACATION / +H / -H';
         const canEditCell = true; html += `<td class="${cls}" style="cursor:pointer;${editStyle}" onclick="openShiftModal('${escapeJs(dept.name)}', ${eIdx}, ${dIdx})" title="${editTitle}"><span style="font-weight:inherit;font-size:12px;">${escapeHtml(sh)}</span></td>`;
       });
-      html += `<td class="phone-cell"><input class="cell-input" value="${escapeHtml(emp.phone)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'phone', this.value)"></td>`;
+      const canEditContact = isITManager();
+      html += `<td class="phone-cell"><input class="cell-input" ${canEditContact ? '' : 'readonly'} style="${canEditContact ? '' : 'opacity:0.85;cursor:not-allowed;'}" value="${escapeHtml(emp.phone)}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'phone', this.value)"></td>`;
+      html += `<td class="phone-cell" style="min-width:190px;"><input class="cell-input" ${canEditContact ? '' : 'readonly'} style="${canEditContact ? '' : 'opacity:0.85;cursor:not-allowed;'}" value="${escapeHtml(emp.email || '')}" onchange="updateEmpField('${escapeJs(dept.name)}', ${eIdx}, 'email', this.value)"></td>`;
       html += `</tr>`;
     });
 
@@ -1995,7 +2002,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
   const ws = wb.addWorksheet('MASTER', { views: [{ state: 'frozen', ySplit: 2 }] });
 
   // Title banner
-  ws.mergeCells('A1:I1');
+  ws.mergeCells('A1:J1');
   const titleCell = ws.getCell('A1');
   titleCell.value = titleText;
   titleCell.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
@@ -2038,7 +2045,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
     const depts = deptFilter === 'ALL' ? w.departments : w.departments.filter(d => d.name === deptFilter);
 
     if (weeksData.length > 1) {
-      ws.mergeCells(`A${curRow}:I${curRow}`);
+      ws.mergeCells(`A${curRow}:J${curRow}`);
       const wkCell = ws.getCell(`A${curRow}`);
       wkCell.value = `WEEK STARTING: ${w.weekStart}`;
       wkCell.font = { bold: true, size: 12, color: { argb: 'FF1E3A5F' } };
@@ -2048,7 +2055,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
 
     depts.forEach(dept => {
       // Date row
-      const rDate = ws.addRow(['Date', ...dates, 'NUMBERPHONE']);
+      const rDate = ws.addRow(['Date', ...dates, 'NUMBERPHONE', 'COMPANY EMAIL']);
       rDate.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
       rDate.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -2058,7 +2065,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
       curRow++;
 
       // Dept + DAYS row
-      const rDay = ws.addRow([dept.name, ...DAYS, '']);
+      const rDay = ws.addRow([dept.name, ...DAYS, '', '']);
       rDay.font = { bold: true, size: 10, color: { argb: 'FF1E3A5F' } };
       rDay.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
@@ -2069,7 +2076,7 @@ async function buildStyledWorkbookExcelJS(titleText, weeksData, deptFilter = 'AL
 
       // Employees
       (dept.employees || []).forEach((emp, eIdx) => {
-        const rowVals = [emp.name, ...(emp.shifts || []), emp.phone];
+        const rowVals = [emp.name, ...(emp.shifts || []), emp.phone, emp.email || ''];
         const row = ws.addRow(rowVals);
         row.height = 20;
 
@@ -2120,8 +2127,8 @@ function downloadBlob(blob, filename) {
 
 function updateEmpField(deptName, eIdx, field, val) {
   if (currentRole === 'VIEWER') return;
-  if ((field === 'name' || field === 'phone') && !isITManager()) {
-    alert('تەنیا IT Manager دەسەڵاتی گۆڕینی ناو و ژمارەی کارمەندی هەیە!');
+  if ((field === 'name' || field === 'phone' || field === 'email') && !isITManager()) {
+    alert('تەنیا IT Manager دەسەڵاتی گۆڕینی ناو و ژمارەی مۆبایل و ئیمەیڵی کارمەندی هەیە!');
     renderApp();
     return;
   }
@@ -2150,7 +2157,8 @@ function addEmployee(deptName) {
   d.employees.push({
     name: `NAME${num}`,
     shifts: ['09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','OFF','OFF'],
-    phone: '+9647XXXXXXXXX'
+    phone: '+9647XXXXXXXXX',
+    email: `name${num}@company.com`
   });
   saveDB(db);
   renderApp();
@@ -2328,15 +2336,15 @@ function renderDateRangeReport() {
         wrap.className = 'table-wrap';
         let html = `<table class="schedule-table"><thead><tr class="date-row"><th>Date</th>`;
         dates.forEach(dt => { html += `<th>${dt}</th>`; });
-        html += `<th>NUMBERPHONE</th></tr><tr class="day-row"><th>${escapeHtml(dept.name)}</th>`;
+        html += `<th>NUMBERPHONE</th><th>COMPANY EMAIL</th></tr><tr class="day-row"><th>${escapeHtml(dept.name)}</th>`;
         DAYS.forEach(day => { html += `<th>${day}</th>`; });
-        html += `<th></th></tr></thead><tbody>`;
+        html += `<th></th><th></th></tr></thead><tbody>`;
         (dept.employees || []).forEach(emp => {
           html += `<tr><td class="name-cell">${escapeHtml(emp.name)}</td>`;
           (emp.shifts || []).forEach(sh => {
             html += `<td class="${getCellClass(sh)}">${escapeHtml(sh)}</td>`;
           });
-          html += `<td class="phone-cell">${escapeHtml(emp.phone)}</td></tr>`;
+          html += `<td class="phone-cell">${escapeHtml(emp.phone)}</td><td class="phone-cell">${escapeHtml(emp.email || '')}</td></tr>`;
         });
         html += `</tbody></table>`;
         wrap.innerHTML = html;
