@@ -440,7 +440,7 @@
     </div>
     <div class="form-group">
       <label for="loginDept">Select Department / هەڵبژاردنی بەش</label>
-      <select id="loginDept"><option value="__IT_MANAGER__">🛡️ IT MANAGER (ئیمەیڵی سەرەکی / Full System Control)</option></select>
+      <select id="loginDept"><option value="__IT_MANAGER__">🛡️ IT MANAGER (ئیمەیڵی سەرەکی / Full System Control)</option><option value="__ADMIN__">ADMIN (دەسەڵاتی سنووردار)</option></select>
     </div>
     <div class="form-group">
       <label for="loginPass">Password / وشەی نهێنی</label>
@@ -1342,6 +1342,11 @@ function populateLoginDropdown() {
   itOpt.value = '__IT_MANAGER__';
   itOpt.textContent = '🛡️ IT MANAGER (ئیمەیڵی سەرەکی / Full System Control)';
   sel.appendChild(itOpt);
+
+  const adminOpt = document.createElement('option');
+  adminOpt.value = '__ADMIN__';
+  adminOpt.textContent = 'ADMIN (دەسەڵاتی سنووردار)';
+  sel.appendChild(adminOpt);
 
   // Named user accounts
   db.users.forEach(u => {
