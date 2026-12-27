@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Shift Schedule System</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  :root {
+    --primary: #1e3a5f; --primary-hover: #152b47; --accent: #2563eb;
+    --bg: #f1f5f9; --card: #ffffff; --border: #cbd5e1; --text: #1e293b; --muted: #64748b;
+    --off-bg: #fee2e2; --off-text: #991b1b; --vac-bg: #fef3c7; --vac-text: #92400e;
+    --upd-bg: #dbeafe; --upd-text: #1e40af; --hdr-bg: #e2e8f0;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  #loginScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); }
+  .login-card { background: var(--card); padding: 36px 32px; border-radius: 14px; width: 100%; max-width: 420px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+  .login-card h1 { margin: 0 0 6px 0; font-size: 22px; color: var(--primary); text-align: center; }
+  .login-card p.sub { margin: 0 0 24px 0; font-size: 13px; color: var(--muted); text-align: center; direction: rtl; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .form-group select, .form-group input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-success { background: #15803d; color: #fff; }
+  .btn-danger { background: #b91c1c; color: #fff; }
+  .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+  .btn-full { width: 100%; padding: 12px; font-size: 15px; }
+  .error-msg { color: #b91c1c; font-size: 13px; margin-top: 10px; text-align: center; display: none; }
+  #appScreen { display: none; min-height: 100vh; }
+  .topbar { background: var(--primary); color: #fff; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .topbar .title-area { display: flex; align-items: center; gap: 12px; }
+  .topbar h2 { margin: 0; font-size: 18px; }
+  .badge { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .toolbar { background: #fff; padding: 12px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+  .legend span { padding: 3px 8px; border-radius: 4px; font-weight: 600; }
+  .leg-off { background: var(--off-bg); color: var(--off-text); }
+  .leg-vac { background: var(--vac-bg); color: var(--vac-text); }
+  .leg-upd { background: var(--upd-bg); color: var(--upd-text); }
+  .content { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .dept-block { background: #fff; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 22px; overflow: hidden; }
+  .dept-block-header { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+  .table-wrap { overflow-x: auto; }
+  table.schedule-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 960px; }
+  table.schedule-table th, table.schedule-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; }
+  table.schedule-table tr.date-row th { background: #f1f5f9; font-weight: 700; font-size: 12px; }
+  table.schedule-table tr.day-row th { background: var(--hdr-bg); color: var(--primary); font-size: 12px; }
+  table.schedule-table td.name-cell { background: #f8fafc; font-weight: 600; text-align: left; min-width: 130px; }
+  table.schedule-table td.phone-cell { min-width: 135px; font-family: monospace; font-size: 12px; }
+  table.schedule-table td input.cell-input { width: 100%; border: none; background: transparent; text-align: center; font-size: 12px; outline: none; }
+  table.schedule-table td.name-cell input.cell-input { text-align: left; font-weight: 600; }
+  td.cell-off { background: var(--off-bg) !important; color: var(--off-text) !important; font-weight: 700; }
+  td.cell-vac { background: var(--vac-bg) !important; color: var(--vac-text) !important; font-weight: 700; }
+  td.cell-upd { background: var(--upd-bg) !important; color: var(--upd-text) !important; font-weight: 700; }
+  .admin-panel { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+  .admin-field { display: flex; flex-direction: column; gap: 4px; }
+  .admin-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .admin-field input, .admin-field select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  #toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s; z-index: 9999; }
+  #toast.show { opacity: 1; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.65); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10000; }
+  .modal-backdrop.open { display: flex; }
+  .modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 440px; padding: 20px; max-height: 92vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .quick-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; }
+  .quick-grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .q-btn { padding: 11px 8px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; font-weight: 700; cursor: pointer; }
+  .q-btn.off { background: var(--off-bg); color: var(--off-text); }
+  .q-btn.vac { background: var(--vac-bg); color: var(--vac-text); }
+  .q-btn.plus { background: #dcfce7; color: #166534; }
+  .q-btn.minus { background: #dbeafe; color: #1e40af; }
+  .time-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .time-row select, .time-row input { flex: 1; padding: 9px; border: 1.5px solid var(--border); border-radius: 8px; font-weight: 700; text-align: center; }
+  .preview-bar { background: #f1f5f9; border: 1.5px dashed var(--accent); border-radius: 8px; padding: 10px; text-align: center; font-weight: 700; color: var(--primary); margin: 12px 0; }
+  @media print {
+    .topbar, .toolbar, .admin-panel, .no-print, #loginScreen, #toast { display: none !important; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>Weekly Shift Schedule</h1>
+    <p class="sub">چوونەژوورەوە تەنیا بە ئیمەیڵی پەسەندکراوی IT Manager</p>
+    <div id="loginCloudStatus" style="text-align:center;font-size:12px;font-weight:700;margin-bottom:14px;padding:6px 10px;border-radius:8px;background:#f1f5f9;color:#334155;">☁️ Connecting Firebase...</div>
+    <div class="form-group">
+      <label for="loginEmail">Email (Firebase Auth)</label>
+      <input type="email" id="loginEmail" placeholder="name@company.com">
+    </div>
+    <div class="form-group">
+      <label for="loginDept">Role / Department</label>
+      <select id="loginDept"></select>
+    </div>
+    <div class="form-group">
+      <label for="loginPass">Password</label>
+      <input type="password" id="loginPass" placeholder="Enter password..." onkeydown="if(event.key==='Enter') doLogin()">
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" style="flex:1;padding:12px;" onclick="doLogin()">Login</button>
+      <button class="btn btn-success" style="flex:1;padding:12px;" onclick="doFirebaseRegister()">Sign Up</button>
+    </div>
+    <div id="loginError" class="error-msg">Invalid credentials or unauthorized email!</div>
+  </div>
+</div>
+
+<div id="appScreen">
+  <div class="topbar">
+    <div class="title-area">
+      <h2 id="headerTitle">Weekly Shift Schedule</h2>
+      <span class="badge" id="roleBadge">Role</span>
+      <span class="badge" id="accessBadge">Access</span>
+      <span class="badge" id="cloudStatus">☁️ Local</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-success" id="btnExcel" onclick="exportExcel()" style="display:none;">📥 Excel (.xlsx)</button>
+      <button class="btn btn-accent" id="btnPdf" onclick="exportPDF()" style="display:none;">📄 PDF</button>
+      <button class="btn btn-outline" onclick="doLogout()" style="color:#0f172a;">Logout</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label for="startDateInput">Start Date (SAT):</label>
+      <input type="date" id="startDateInput" onchange="updateStartDate(this.value)">
+      <label for="weekSelector">Week View:</label>
+      <select id="weekSelector" onchange="changeActiveWeek(this.value)"></select>
+      <span id="rolloverInfo" style="font-size:12px;color:var(--muted);"></span>
+    </div>
+    <div class="legend">
+      <span class="leg-off">OFF</span><span class="leg-vac">VACATION</span><span class="leg-upd">UPDATE / +H / -H</span>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="itManagerPanel" class="admin-panel" style="display:none;flex-direction:column;align-items:stretch;gap:14px;border:2px solid #0f172a;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;">
+        <strong>🛡️ IT MANAGER CONTROL CENTER</strong>
+        <label style="font-size:12.5px;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="itAllowNewEmailToggle" onchange="toggleAllowNewEmailLogin(this.checked)">
+          ڕێگەدان بە ئیمەیڵی نوێ
+        </label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Block Email/User</label><input type="text" id="itBlockTarget" placeholder="user@company.com"></div>
+        <button class="btn btn-danger" onclick="itBlockIdentifier()">🚫 Block</button>
+        <button class="btn btn-outline" onclick="itUnblockIdentifier()">✅ Unblock</button>
+        <div class="admin-field"><label>Approve Email</label><input type="text" id="itApproveEmailInput" placeholder="approved@company.com"></div>
+        <button class="btn btn-success" onclick="itApproveEmail()">+ Approve</button>
+      </div>
+      <div id="itAccessLists" style="font-size:12px;color:var(--muted);"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Primary IT Email</label><input type="email" id="itPrimaryEmailInput"></div>
+        <button class="btn btn-primary" onclick="itSetPrimaryEmail()">Set Primary</button>
+        <div class="admin-field"><label>New IT Pass</label><input type="password" id="itSinglePassInput"></div>
+        <button class="btn btn-outline" onclick="itChangeSinglePassword()">Change Pass</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>New Dept</label><input type="text" id="newDeptName" placeholder="SOUND"></div>
+        <button class="btn btn-primary" onclick="addDepartment()">+ Add Dept</button>
+        <button class="btn btn-danger" onclick="itWipeShiftDataKeepRoster()">🧹 سڕینەوەی شفتەکان (مانەوەی ناو)</button>
+        <select id="itDeleteDeptSelect"></select>
+        <button class="btn btn-danger" onclick="itDeleteDepartmentBySelect()">🗑️ سڕینەوەی بەش</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Dept</label><select id="bulkDeptSelect" onchange="populateBulkEmpSelect()"></select></div>
+        <div class="admin-field"><label>Employee</label><select id="bulkEmpSelect" onchange="loadBulkEmpFields()"></select></div>
+        <div class="admin-field"><label>Name</label><input type="text" id="bulkEmpName"></div>
+        <div class="admin-field"><label>Phone</label><input type="text" id="bulkEmpPhone"></div>
+        <div class="admin-field"><label>Email</label><input type="email" id="bulkEmpEmail"></div>
+        <button class="btn btn-success" onclick="itUpdateEmployeeAcrossAllWeeks()">نوێکردنەوە لە هەموو هەفتەکان</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Roster Dept</label><select id="rosterDeptSelect" onchange="renderRosterList()"></select></div>
+        <div class="admin-field"><label>Name</label><input type="text" id="rosterEmpName"></div>
+        <div class="admin-field"><label>Phone</label><input type="text" id="rosterEmpPhone" value="+9647XXXXXXXXX"></div>
+        <div class="admin-field"><label>Email</label><input type="email" id="rosterEmpEmail"></div>
+        <button class="btn btn-success" onclick="itAddEmployeeToRoster()">+ Add Employee</button>
+      </div>
+      <div id="rosterEmpList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Dept</label><select id="penDeptSelect" onchange="populatePenaltyEmpSelect()"></select></div>
+        <div class="admin-field"><label>Employee</label><select id="penEmpSelect"></select></div>
+        <div class="admin-field"><label>Duration</label><select id="penDurationSelect" onchange="applyPenaltyDurationPreset()"><option value="7">7d</option><option value="14">14d</option><option value="30" selected>30d</option><option value="90">90d</option><option value="custom">Custom</option></select></div>
+        <div class="admin-field"><label>Until</label><input type="date" id="penUntilDate"></div>
+        <div class="admin-field"><label>Reason</label><input type="text" id="penReason"></div>
+        <button class="btn btn-danger" onclick="addPenaltyRule()">+ Penalty</button>
+      </div>
+      <div class="table-wrap"><table class="schedule-table"><thead><tr class="day-row"><th>Dept</th><th>Employee</th><th>Until</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="penaltiesTableBody"></tbody></table></div>
+    </div>
+
+    <div id="adminPanel" class="admin-panel" style="display:none;">
+      <div class="admin-field"><label>Filter Dept</label><select id="adminFilter" onchange="renderApp()"><option value="ALL">All Departments</option></select></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="historySelect"></select>
+        <button class="btn btn-outline" onclick="viewSelectedHistory()">View Archive</button>
+      </div>
+    </div>
+
+    <div id="dateRangePanel" class="admin-panel" style="display:none;">
+      <div class="admin-field"><label>From</label><input type="date" id="rangeFromDate"></div>
+      <div class="admin-field"><label>To</label><input type="date" id="rangeToDate"></div>
+      <div class="admin-field"><label>Dept</label><select id="rangeDeptFilter"><option value="ALL">All</option></select></div>
+      <button class="btn btn-primary" onclick="renderDateRangeReport()">Show</button>
+      <button class="btn btn-success" onclick="exportDateRangeExcel()">📥 Excel</button>
+      <button class="btn btn-accent" onclick="exportDateRangePDF()">📄 PDF</button>
+      <button class="btn btn-outline" onclick="clearDateRangeReport()">Reset</button>
+    </div>
+
+    <div id="userMgmtPanel" class="admin-panel" style="display:none;flex-direction:column;align-items:stretch;gap:12px;">
+      <strong>Users & Roles</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">
+        <div class="admin-field"><label>Email / Username</label><input type="text" id="newUserName"></div>
+        <div class="admin-field"><label>Role</label><select id="newUserRole" onchange="toggleUserDeptField()"><option value="ADMIN">ADMIN</option><option value="EDITOR" selected>EDITOR</option><option value="VIEWER">VIEWER</option></select></div>
+        <div class="admin-field" id="newUserDeptWrap"><label>Dept</label><select id="newUserDept"></select></div>
+        <button class="btn btn-success" onclick="addUserAccount()">+ Add User</button>
+      </div>
+      <div class="table-wrap"><table class="schedule-table"><thead><tr class="day-row"><th>User</th><th>Role</th><th>Dept</th><th>Action</th></tr></thead><tbody id="usersTableBody"></tbody></table></div>
+    </div>
+
+    <div id="dateRangeContainer" style="display:none;"></div>
+    <div id="tablesContainer"></div>
+  </div>
+</div>
+
+<div id="shiftModal" class="modal-backdrop" onclick="if(event.target===this) closeShiftModal()">
+  <div class="modal-box">
+    <div class="modal-header"><h3 id="shiftModalTitle">Edit Shift</h3><button class="btn btn-outline" onclick="closeShiftModal()">✕</button></div>
+    <div class="quick-grid">
+      <button class="q-btn off" onclick="applyQuickValue('OFF')">OFF</button>
+      <button class="q-btn vac" onclick="applyQuickValue('VACATION')">VACATION</button>
+    </div>
+    <div class="time-row">
+      <select id="smStart" onchange="syncTimeSelectToInput('start')"></select>
+      <select id="smEnd" onchange="syncTimeSelectToInput('end')"></select>
+    </div>
+    <div class="time-row">
+      <input type="time" id="smStartExact" onchange="updateShiftPreview()">
+      <input type="time" id="smEndExact" onchange="updateShiftPreview()">
+    </div>
+    <div class="quick-grid-3" style="margin-top:8px;">
+      <button class="q-btn" onclick="setShiftAdj('')">0H</button>
+      <button class="q-btn plus" onclick="setShiftAdj('+1H')">+1H</button>
+      <button class="q-btn plus" onclick="setShiftAdj('+2H')">+2H</button>
+      <button class="q-btn minus" onclick="setShiftAdj('-1H')">-1H</button>
+      <button class="q-btn minus" onclick="setShiftAdj('-2H')">-2H</button>
+    </div>
+    <div id="smDateWrap" style="display:none;margin-top:8px;"><input type="date" id="smRefDate" onchange="updateShiftPreview()"></div>
+    <div class="preview-bar" id="smPreview">09:00-17:00</div>
+    <button class="btn btn-primary btn-full" onclick="saveShiftModal()">Save</button>
+  </div>
+</div>
+
+<div id="toast">Saved!</div>
+
+<script>
+const STORAGE_KEY = 'shift_schedule_db_v15';
+const RETENTION_MONTHS = 3;
+const FUTURE_WEEKS_LIMIT = 9;
+const ADMIN_FUTURE_WEEKS_LIMIT = 13;
+const DEFAULT_DEPARTMENTS = ['CG','PLAYOUT','CUU','AUTOKEY','CAMERA','PATY A','MCR','VTR','SOUND','LIGHTING','EDITING','GRAPHICS','IT SUPPORT','TRANSMISSION','NEWSROOM'];
+const DAYS = ['SAT','SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY'];
+
+function createDefaultEmployees() {
+  return [
+    { name: 'NAME1', shifts: ['06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00','06:00-14:00'], phone: '+9647XXXXXXXXX', email: 'name1@company.com' },
+    { name: 'NAME2', shifts: ['09:00-17:00','OFF','OFF','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00'], phone: '+9647XXXXXXXXX', email: 'name2@company.com' }
+  ];
+}
+function parseYMD(str) { const [y,m,d] = (str||'2026-12-20').split('-').map(Number); return new Date(y,m-1,d); }
+function formatYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function getWeekKey(s) { return formatYMD(parseYMD(s)); }
+function getCurrentSaturdayYMD(now=new Date()) { const d = new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()-6+7)%7)); return formatYMD(d); }
+function getDateLabels(startStr) {
+  const b = parseYMD(startStr);
+  return Array.from({length:7},(_,i)=>{ const d=new Date(b); d.setDate(b.getDate()+i); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; });
+}
+function escapeHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escapeJs(s) { return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(window._tt); window._tt=setTimeout(()=>t.classList.remove('show'),2000); }
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      p.weeks = p.weeks || {};
+      const k = getWeekKey(p.startDate || getCurrentSaturdayYMD());
+      if (!p.weeks[k]) p.weeks[k] = { weekStart: k, departments: p.departments || [] };
+      p.departments = p.weeks[k].departments;
+      return p;
+    }
+  } catch(e) {}
+  const k = getCurrentSaturdayYMD();
+  const depts = DEFAULT_DEPARTMENTS.map(name => ({ name, employees: createDefaultEmployees(), editTracker: { nextColorIdx: 0, cellColors: {} } }));
+  return { startDate: k, history: [], weeks: { [k]: { weekStart: k, departments: depts } }, departments: depts };
+}
+function saveDB(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+let db = loadDB(); window.db = db;
+let currentUser = null, currentRole = 'VIEWER', currentDeptScope = null, activeWeekKey = getWeekKey(db.startDate);
+
+function ensureUsersDB(t) { t.users = Array.isArray(t.users) ? t.users : []; }
+function ensureGovernanceDB(t) {
+  ensureUsersDB(t);
+  t.blockedUsers = Array.isArray(t.blockedUsers) ? t.blockedUsers : [];
+  t.blockedEmails = Array.isArray(t.blockedEmails) ? t.blockedEmails : [];
+  t.allowedEmails = Array.isArray(t.allowedEmails) ? t.allowedEmails : [];
+  t.penalties = Array.isArray(t.penalties) ? t.penalties : [];
+  if (typeof t.allowNewEmailLogin !== 'boolean') t.allowNewEmailLogin = false;
+  if (typeof t.primaryITEmail !== 'string') t.primaryITEmail = '';
+}
+function isITManager() { return currentRole === 'IT_MANAGER'; }
+function isAdminRole() { return currentRole === 'ADMIN'; }
+function isPrivilegedStaff() { return currentRole === 'IT_MANAGER' || currentRole === 'ADMIN'; }
+function isUserBlocked(id) {
+  ensureGovernanceDB(db);
+  const v = String(id||'').trim().toLowerCase();
+  return v && (db.blockedUsers.some(x=>x.toLowerCase()===v) || db.blockedEmails.some(x=>x.toLowerCase()===v));
+}
+function isEmailAllowedForLogin(email) {
+  ensureGovernanceDB(db);
+  const em = String(email||'').trim().toLowerCase();
+  if (!em || isUserBlocked(em)) return false;
+  if (db.allowNewEmailLogin || db.primaryITEmail === em) return true;
+  return db.allowedEmails.some(x=>x.toLowerCase()===em) || db.users.some(u=>String(u.username).toLowerCase()===em);
+}
+function getActivePenalty(deptName, eIdx, weekKey=activeWeekKey) {
+  ensureGovernanceDB(db);
+  const ref = parseYMD(weekKey).getTime();
+  return db.penalties.find(p => p && p.active && p.dept === deptName && Number(p.eIdx) === Number(eIdx) && (!p.untilDate || ref <= parseYMD(p.untilDate).setHours(23,59,59,999))) || null;
+}
+function canEditCell(deptName, eIdx, dIdx) {
+  if (currentRole === 'VIEWER') return false;
+  if (isITManager() || isAdminRole()) return true;
+  if (currentRole === 'EDITOR' && currentDeptScope === deptName) {
+    const pen = getActivePenalty(deptName, eIdx);
+    return !pen;
+  }
+  return false;
+}
+
+function populateLoginDropdown() {
+  ensureGovernanceDB(db);
+  const sel = document.getElementById('loginDept');
+  sel.innerHTML = '<option value="__IT_MANAGER__">🛡️ IT MANAGER</option><option value="__ADMIN__">ADMIN</option>';
+  db.users.forEach(u => { const o=document.createElement('option'); o.value=`USER:${u.username}`; o.textContent=`${u.username} (${u.role})`; sel.appendChild(o); });
+  db.departments.forEach(d => { const o=document.createElement('option'); o.value=`DEPT:${d.name}`; o.textContent=`${d.name} (EDITOR)`; sel.appendChild(o); });
+}
+
+async function doLogin() {
+  db = window.db; ensureGovernanceDB(db);
+  const email = (document.getElementById('loginEmail').value||'').trim().toLowerCase();
+  const pass = (document.getElementById('loginPass').value||'').trim();
+  const err = document.getElementById('loginError');
+  if (!email || !pass || !isEmailAllowedForLogin(email)) { err.textContent = 'ئەم ئیمەیڵە ڕێگەپێدراو نییە یان بلۆک کراوە!'; err.style.display = 'block'; return; }
+  try {
+    await window.firebaseSignInIfEmail(email, pass);
+    err.style.display = 'none';
+    window.doLoginLocalAfterAuth(email);
+  } catch(e) { err.textContent = e.code || e.message; err.style.display = 'block'; }
+}
+
+window.doLoginLocalAfterAuth = function(email) {
+  ensureGovernanceDB(db);
+  const em = String(email).toLowerCase();
+  const sel = document.getElementById('loginDept').value;
+  if (sel === '__IT_MANAGER__' && (!db.primaryITEmail || db.primaryITEmail === em)) {
+    db.primaryITEmail = em;
+    if (!db.allowedEmails.includes(em)) db.allowedEmails.push(em);
+    saveDB(db);
+    currentRole = 'IT_MANAGER'; currentDeptScope = 'ALL';
+  } else if (sel === '__ADMIN__') {
+    currentRole = 'ADMIN'; currentDeptScope = 'ALL';
+  } else if (sel.startsWith('USER:')) {
+    const u = db.users.find(x=>x.username===sel.slice(5));
+    currentRole = u?.role || 'VIEWER'; currentDeptScope = u?.dept || null;
+  } else if (sel.startsWith('DEPT:')) {
+    currentRole = 'EDITOR'; currentDeptScope = sel.slice(5);
+  } else {
+    currentRole = 'VIEWER'; currentDeptScope = null;
+  }
+  currentUser = em;
+  openApp();
+};
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  if (window.firebaseSignOut) window.firebaseSignOut();
+}
+
+function openApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('startDateInput').value = db.startDate;
+  document.getElementById('headerTitle').textContent = `${currentRole} — ${currentUser}`;
+  document.getElementById('roleBadge').textContent = currentRole;
+  document.getElementById('accessBadge').textContent = isITManager() ? 'FULL CONTROL' : (isAdminRole() ? 'ADMIN' : (currentDeptScope || 'READ-ONLY'));
+  document.getElementById('itManagerPanel').style.display = isITManager() ? 'flex' : 'none';
+  document.getElementById('adminPanel').style.display = isPrivilegedStaff() ? 'flex' : 'none';
+  document.getElementById('dateRangePanel').style.display = isPrivilegedStaff() ? 'flex' : 'none';
+  document.getElementById('userMgmtPanel').style.display = isITManager() ? 'flex' : 'none';
+  document.getElementById('btnExcel').style.display = isPrivilegedStaff() ? 'inline-flex' : 'none';
+  document.getElementById('btnPdf').style.display = isPrivilegedStaff() ? 'inline-flex' : 'none';
+  activeWeekKey = getWeekKey(db.startDate);
+  populateWeekSelector();
+  if (isITManager()) { renderITGovernancePanel(); populateUserDeptSelect(); renderUsersTable(); }
+  renderApp();
+}
+
+function populateWeekSelector() {
+  const sel = document.getElementById('weekSelector');
+  const base = parseYMD(db.startDate);
+  const limit = isPrivilegedStaff() ? ADMIN_FUTURE_WEEKS_LIMIT : FUTURE_WEEKS_LIMIT;
+  sel.innerHTML = '';
+  for (let i = -1; i <= limit; i++) {
+    const d = new Date(base); d.setDate(base.getDate() + i*7);
+    const k = formatYMD(d);
+    const o = document.createElement('option'); o.value = k; o.textContent = `Week ${k}`;
+    sel.appendChild(o);
+  }
+  sel.value = activeWeekKey;
+}
+function changeActiveWeek(k) { activeWeekKey = k; renderApp(); }
+function getActiveDepartmentsList() {
+  db.weeks = db.weeks || {};
+  if (!db.weeks[activeWeekKey]) {
+    const src = db.weeks[getWeekKey(db.startDate)]?.departments || db.departments || [];
+    db.weeks[activeWeekKey] = { weekStart: activeWeekKey, departments: JSON.parse(JSON.stringify(src)) };
+  }
+  return db.weeks[activeWeekKey].departments;
+}
+function getCellClass(val) {
+  const v = String(val||'').toUpperCase().trim();
+  if (v === 'OFF' || v.startsWith('OFF ')) return 'cell-off';
+  if (v.includes('VACATION')) return 'cell-vac';
+  if (v.includes('UPDATE') || /[+-][1-3]H/.test(v)) return 'cell-upd';
+  return '';
+}
+
+function renderApp() {
+  const container = document.getElementById('tablesContainer');
+  container.innerHTML = '';
+  const dates = getDateLabels(activeWeekKey);
+  let list = getActiveDepartmentsList();
+  if (isAdminRole()) {
+    const f = document.getElementById('adminFilter')?.value || 'ALL';
+    if (f !== 'ALL') list = list.filter(d => d.name === f);
+  } else if (!isITManager()) {
+    list = list.filter(d => d.name === currentDeptScope);
+  }
+
+  list.forEach(dept => {
+    const block = document.createElement('div');
+    block.className = 'dept-block';
+    block.innerHTML = `<div class="dept-block-header"><strong>${escapeHtml(dept.name)}</strong></div>`;
+    let html = `<div class="table-wrap"><table class="schedule-table"><thead><tr class="date-row"><th>Date</th>${dates.map(dt=>`<th>${dt}</th>`).join('')}<th>PHONE</th><th>EMAIL</th></tr><tr class="day-row"><th>${escapeHtml(dept.name)}</th>${DAYS.map(dy=>`<th>${dy}</th>`).join('')}<th></th><th></th></tr></thead><tbody>`;
+    (dept.employees||[]).forEach((emp, eIdx) => {
+      const pen = getActivePenalty(dept.name, eIdx);
+      const badge = pen ? `<span style="background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-size:10px;margin-left:4px;">⚖️ ${escapeHtml(pen.untilDate||'LOCK')}</span>` : '';
+      html += `<tr><td class="name-cell"><input class="cell-input" ${isITManager()?'':'readonly'} value="${escapeHtml(emp.name)}" onchange="updateEmpField('${escapeJs(dept.name)}',${eIdx},'name',this.value)">${badge}</td>`;
+      (emp.shifts||[]).forEach((sh, dIdx) => {
+        const allowed = canEditCell(dept.name, eIdx, dIdx);
+        html += `<td class="${getCellClass(sh)}" style="cursor:${allowed?'pointer':'not-allowed'};opacity:${allowed?1:0.75}" onclick="${allowed?`openShiftModal('${escapeJs(dept.name)}',${eIdx},${dIdx})`:''}">${escapeHtml(sh)}</td>`;
+      });
+      html += `<td class="phone-cell"><input class="cell-input" ${isITManager()?'':'readonly'} value="${escapeHtml(emp.phone)}" onchange="updateEmpField('${escapeJs(dept.name)}',${eIdx},'phone',this.value)"></td>`;
+      html += `<td class="phone-cell"><input class="cell-input" ${isITManager()?'':'readonly'} value="${escapeHtml(emp.email||'')}" onchange="updateEmpField('${escapeJs(dept.name)}',${eIdx},'email',this.value)"></td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+    block.insertAdjacentHTML('beforeend', html);
+    container.appendChild(block);
+  });
+}
+
+function updateEmpField(deptName, eIdx, field, val) {
+  if (!isITManager()) return;
+  const sync = depts => { const d=(depts||[]).find(x=>x.name===deptName); if(d&&d.employees[eIdx]) d.employees[eIdx][field]=val; };
+  sync(db.departments);
+  Object.values(db.weeks||{}).forEach(w=>sync(w.departments));
+  saveDB(db); showToast('Updated across weeks');
+}
+
+let smState = { deptName:null, eIdx:null, dIdx:null, adj:'' };
+function initTimeSelects() {
+  const s=document.getElementById('smStart'), e=document.getElementById('smEnd');
+  if (s.options.length) return;
+  for(let h=0;h<24;h++){ const hh=String(h).padStart(2,'0')+':00'; s.add(new Option(hh,hh)); e.add(new Option(hh,hh)); }
+}
+function openShiftModal(deptName, eIdx, dIdx) {
+  if (!canEditCell(deptName, eIdx, dIdx)) return;
+  initTimeSelects();
+  const d = getActiveDepartmentsList().find(x=>x.name===deptName);
+  const cur = String(d.employees[eIdx].shifts[dIdx]||'');
+  smState = { deptName, eIdx, dIdx, adj:'' };
+  document.getElementById('shiftModalTitle').textContent = `${d.employees[eIdx].name} — ${DAYS[dIdx]}`;
+  document.getElementById('smStartExact').value = '09:00';
+  document.getElementById('smEndExact').value = '17:00';
+  document.getElementById('smPreview').textContent = cur || '09:00-17:00';
+  document.getElementById('shiftModal').classList.add('open');
+}
+function closeShiftModal() { document.getElementById('shiftModal').classList.remove('open'); }
+function syncTimeSelectToInput(w) { document.getElementById(w==='start'?'smStartExact':'smEndExact').value = document.getElementById(w==='start'?'smStart':'smEnd').value; updateShiftPreview(); }
+function setShiftAdj(a) { smState.adj=a; document.getElementById('smDateWrap').style.display=a?'block':'none'; updateShiftPreview(); }
+function updateShiftPreview() {
+  const st=document.getElementById('smStartExact').value||'09:00', en=document.getElementById('smEndExact').value||'17:00';
+  document.getElementById('smPreview').textContent = `${st}-${en}${smState.adj?' '+smState.adj:''}`;
+}
+function applyQuickValue(v) { commitShift(v); }
+function saveShiftModal() { commitShift(document.getElementById('smPreview').textContent.trim()); }
+function commitShift(val) {
+  const d = getActiveDepartmentsList().find(x=>x.name===smState.deptName);
+  if (!d) return;
+  d.employees[smState.eIdx].shifts[smState.dIdx] = val;
+  saveDB(db); closeShiftModal(); renderApp(); showToast('Saved');
+}
+
+function renderITGovernancePanel() {
+  ensureGovernanceDB(db);
+  document.getElementById('itAllowNewEmailToggle').checked = db.allowNewEmailLogin;
+  document.getElementById('itAccessLists').innerHTML = `<b>Blocked:</b> ${[...db.blockedEmails,...db.blockedUsers].join(', ')||'None'} | <b>Approved:</b> ${db.allowedEmails.join(', ')||'None'}`;
+  document.getElementById('itPrimaryEmailInput').value = db.primaryITEmail;
+  ['itDeleteDeptSelect','bulkDeptSelect','rosterDeptSelect','penDeptSelect'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.innerHTML=''; db.departments.forEach(d=>el.add(new Option(d.name,d.name)));
+  });
+  populateBulkEmpSelect(); renderRosterList(); applyPenaltyDurationPreset(); renderPenaltiesTable();
+}
+function toggleAllowNewEmailLogin(v) { ensureGovernanceDB(db); db.allowNewEmailLogin=v; saveDB(db); renderITGovernancePanel(); }
+function itBlockIdentifier() { ensureGovernanceDB(db); const v=itBlockTarget.value.trim().toLowerCase(); if(!v) return; (v.includes('@')?db.blockedEmails:db.blockedUsers).push(v); itBlockTarget.value=''; saveDB(db); renderITGovernancePanel(); }
+function itUnblockIdentifier() { ensureGovernanceDB(db); const v=itBlockTarget.value.trim().toLowerCase(); db.blockedEmails=db.blockedEmails.filter(x=>x!==v); db.blockedUsers=db.blockedUsers.filter(x=>x!==v); itBlockTarget.value=''; saveDB(db); renderITGovernancePanel(); }
+function itApproveEmail() { ensureGovernanceDB(db); const v=itApproveEmailInput.value.trim().toLowerCase(); if(!v) return; if(!db.allowedEmails.includes(v)) db.allowedEmails.push(v); db.blockedEmails=db.blockedEmails.filter(x=>x!==v); itApproveEmailInput.value=''; saveDB(db); renderITGovernancePanel(); }
+function itSetPrimaryEmail() { ensureGovernanceDB(db); db.primaryITEmail=itPrimaryEmailInput.value.trim().toLowerCase(); saveDB(db); renderITGovernancePanel(); }
+function itChangeSinglePassword() { showToast('Password managed via Firebase Auth'); }
+function addDepartment() { if(!isITManager()) return; const n=newDeptName.value.trim().toUpperCase(); if(!n||db.departments.some(d=>d.name===n)) return; const nd={name:n,employees:createDefaultEmployees(),editTracker:{nextColorIdx:0,cellColors:{}}}; db.departments.push(nd); getActiveDepartmentsList().push(JSON.parse(JSON.stringify(nd))); saveDB(db); newDeptName.value=''; renderITGovernancePanel(); renderApp(); }
+function itDeleteDepartmentBySelect() { if(!isITManager()) return; const n=itDeleteDeptSelect.value; db.departments=db.departments.filter(d=>d.name!==n); Object.values(db.weeks||{}).forEach(w=>w.departments=w.departments.filter(d=>d.name!==n)); saveDB(db); renderITGovernancePanel(); renderApp(); }
+function itWipeShiftDataKeepRoster() { if(!isITManager()||!confirm('سڕینەوەی شفتەکان؟')) return; const wipe=depts=>(depts||[]).forEach(d=>(d.employees||[]).forEach(e=>e.shifts=['','','','','','',''])); wipe(db.departments); Object.values(db.weeks||{}).forEach(w=>wipe(w.departments)); saveDB(db); renderApp(); }
+function populateBulkEmpSelect() { const d=db.departments.find(x=>x.name===bulkDeptSelect?.value); const s=bulkEmpSelect; if(!s) return; s.innerHTML=''; (d?.employees||[]).forEach((e,i)=>s.add(new Option(`${i+1}. ${e.name}`,i))); loadBulkEmpFields(); }
+function loadBulkEmpFields() { const d=db.departments.find(x=>x.name===bulkDeptSelect?.value); const e=d?.employees?.[Number(bulkEmpSelect?.value||0)]; if(!e) return; bulkEmpName.value=e.name; bulkEmpPhone.value=e.phone; bulkEmpEmail.value=e.email||''; }
+function itUpdateEmployeeAcrossAllWeeks() { updateEmpField(bulkDeptSelect.value,Number(bulkEmpSelect.value),'name',bulkEmpName.value); updateEmpField(bulkDeptSelect.value,Number(bulkEmpSelect.value),'phone',bulkEmpPhone.value); updateEmpField(bulkDeptSelect.value,Number(bulkEmpSelect.value),'email',bulkEmpEmail.value); }
+function renderRosterList() { const d=getActiveDepartmentsList().find(x=>x.name===rosterDeptSelect?.value); const w=rosterEmpList; if(!w) return; w.innerHTML=''; (d?.employees||[]).forEach((e,i)=>{ const sp=document.createElement('span'); sp.style.cssText='padding:4px 8px;background:#fff;border:1px solid var(--border);border-radius:6px;font-size:12px;'; sp.innerHTML=`${escapeHtml(e.name)} <button onclick="itDelEmp('${escapeJs(d.name)}',${i})">✕</button>`; w.appendChild(sp); }); }
+function itAddEmployeeToRoster() { const d=getActiveDepartmentsList().find(x=>x.name===rosterDeptSelect.value); if(!d||!rosterEmpName.value.trim()) return; d.employees.push({name:rosterEmpName.value.trim(),phone:rosterEmpPhone.value.trim(),email:rosterEmpEmail.value.trim(),shifts:['09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','09:00-17:00','OFF','OFF']}); saveDB(db); rosterEmpName.value=''; renderRosterList(); renderApp(); }
+function itDelEmp(dn,i) { const d=getActiveDepartmentsList().find(x=>x.name===dn); d?.employees.splice(i,1); saveDB(db); renderRosterList(); renderApp(); }
+function populatePenaltyEmpSelect() { const d=db.departments.find(x=>x.name===penDeptSelect?.value); const s=penEmpSelect; if(!s) return; s.innerHTML=''; (d?.employees||[]).forEach((e,i)=>s.add(new Option(`${i+1}. ${e.name}`,i))); }
+function applyPenaltyDurationPreset() { const v=penDurationSelect?.value; if(!v||v==='custom') return; const d=new Date(); d.setDate(d.getDate()+Number(v)); penUntilDate.value=formatYMD(d); }
+function addPenaltyRule() { ensureGovernanceDB(db); const dept=penDeptSelect.value, eIdx=Number(penEmpSelect.value); const empName=db.departments.find(d=>d.name===dept)?.employees?.[eIdx]?.name||'EMP'; db.penalties.unshift({id:'p'+Date.now(),dept,eIdx,empName,untilDate:penUntilDate.value,reason:penReason.value||'Penalty',active:true}); saveDB(db); renderPenaltiesTable(); renderApp(); }
+function togglePenaltyActive(id) { const p=db.penalties.find(x=>x.id===id); if(p){p.active=!p.active;saveDB(db);renderPenaltiesTable();renderApp();} }
+function deletePenaltyRule(id) { db.penalties=db.penalties.filter(x=>x.id!==id); saveDB(db); renderPenaltiesTable(); renderApp(); }
+function renderPenaltiesTable() { penaltiesTableBody.innerHTML=''; (db.penalties||[]).forEach(p=>penaltiesTableBody.insertAdjacentHTML('beforeend',`<tr><td>${escapeHtml(p.dept)}</td><td>${escapeHtml(p.empName)}</td><td>${escapeHtml(p.untilDate)}</td><td>${escapeHtml(p.reason)}</td><td>${p.active?'ACTIVE':'LIFTED'}</td><td><button onclick="togglePenaltyActive('${p.id}')">Toggle</button> <button onclick="deletePenaltyRule('${p.id}')">✕</button></td></tr>`)); }
+function populateUserDeptSelect() { newUserDept.innerHTML=''; db.departments.forEach(d=>newUserDept.add(new Option(d.name,d.name))); }
+function toggleUserDeptField() { newUserDeptWrap.style.display = newUserRole.value==='ADMIN'?'none':'flex'; }
+function addUserAccount() { ensureUsersDB(db); const u=newUserName.value.trim().toLowerCase(); if(!u) return; db.users.push({username:u,role:newUserRole.value,dept:newUserRole.value==='ADMIN'?'ALL':newUserDept.value}); saveDB(db); newUserName.value=''; renderUsersTable(); populateLoginDropdown(); }
+function deleteUserAccount(i) { db.users.splice(i,1); saveDB(db); renderUsersTable(); populateLoginDropdown(); }
+function renderUsersTable() { usersTableBody.innerHTML=''; (db.users||[]).forEach((u,i)=>usersTableBody.insertAdjacentHTML('beforeend',`<tr><td>${escapeHtml(u.username)}</td><td>${escapeHtml(u.role)}</td><td>${escapeHtml(u.dept)}</td><td><button onclick="deleteUserAccount(${i})">Delete</button></td></tr>`)); }
+function updateStartDate(v) { if(!v) return; db.startDate=v; activeWeekKey=getWeekKey(v); saveDB(db); populateWeekSelector(); renderApp(); }
+function viewSelectedHistory() { renderApp(); }
+function renderDateRangeReport() { clearDateRangeReport(); }
+function clearDateRangeReport() { dateRangeContainer.style.display='none'; tablesContainer.style.display='block'; }
+function exportDateRangeExcel() { exportExcel(); }
+function exportDateRangePDF() { exportPDF(); }
+function exportPDF() { window.print(); }
+async function exportExcel() {
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('MASTER');
+  getActiveDepartmentsList().forEach(dept=>{
+    ws.addRow([dept.name, ...DAYS, 'PHONE', 'EMAIL']);
+    (dept.employees||[]).forEach(e=>ws.addRow([e.name, ...(e.shifts||[]), e.phone, e.email||'']));
+    ws.addRow([]);
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `Shift_${activeWeekKey}.xlsx`; a.click();
+}
+populateLoginDropdown();
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyDVkfBt7GPVSj7jQJpP0gn9OV3bViSTKD8",
+    authDomain: "dbempless.firebaseapp.com",
+    projectId: "dbempless",
+    storageBucket: "dbempless.firebasestorage.app",
+    messagingSenderId: "207721392442",
+    appId: "1:207721392442:web:ebe10b62f7770309f0c803"
+  });
+  const auth = getAuth(app), fsdb = getFirestore(app);
+  const metaDocRef = doc(fsdb, "schedules", "meta_v15");
+  const weeksColRef = collection(fsdb, "schedules_weeks_v15");
+  let isApplyingRemote = false, saveTimer = null;
+
+  function setCloudStatus(txt, bg="rgba(255,255,255,0.18)") {
+    const el=document.getElementById("cloudStatus"); if(el){el.textContent=txt;el.style.background=bg;}
+    const le=document.getElementById("loginCloudStatus"); if(le){le.textContent=txt;}
+  }
+
+  window.doFirebaseRegister = async function() {
+    const email=(loginEmail.value||'').trim().toLowerCase(), pass=(loginPass.value||'').trim();
+    const err=document.getElementById('loginError');
+    ensureGovernanceDB(window.db);
+    const isFirstIT = (loginDept.value==='__IT_MANAGER__' && !window.db.primaryITEmail);
+    if (!email || pass.length<6 || (!isFirstIT && !isEmailAllowedForLogin(email))) {
+      err.textContent='ئیمەیڵی پەسەندکراو و پاسۆردی ٦ پیت یان زیاتر پێویستە.'; err.style.display='block'; return;
+    }
+    try {
+      await createUserWithEmailAndPassword(auth, email, pass);
+      err.style.display='none';
+      window.doLoginLocalAfterAuth(email);
+    } catch(e) { err.textContent=e.message; err.style.display='block'; }
+  };
+  window.firebaseSignInIfEmail = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
+  window.firebaseSignOut = () => signOut(auth).catch(()=>{});
+  onAuthStateChanged(auth, u => { if(u) setCloudStatus(`☁️ ${u.email}`, "rgba(21,128,61,0.6)"); });
+
+  const origSave = window.saveDB;
+  window.saveDB = function(data) {
+    origSave(data);
+    if (isApplyingRemote || !auth.currentUser) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        ensureGovernanceDB(data);
+        await setDoc(metaDocRef, {
+          startDate: data.startDate, primaryITEmail: data.primaryITEmail,
+          allowNewEmailLogin: data.allowNewEmailLogin, allowedEmails: data.allowedEmails,
+          blockedEmails: data.blockedEmails, blockedUsers: data.blockedUsers,
+          users: data.users, penalties: data.penalties, updatedAt: new Date().toISOString()
+        }, { merge: true });
+        for (const [wk, rec] of Object.entries(data.weeks || {})) {
+          await setDoc(doc(weeksColRef, wk), { weekStart: wk, departmentsJson: JSON.stringify(rec.departments||[]), updatedAt: new Date().toISOString() }, { merge: true });
+        }
+        setCloudStatus("☁️ Cloud Synced", "rgba(21,128,61,0.6)");
+      } catch(e) { setCloudStatus("⚠️ Check Firestore Rules", "rgba(185,28,28,0.6)"); }
+    }, 300);
+  };
+
+  async function initCloudSync() {
+    setCloudStatus("☁️ Connecting...");
+    try {
+      const mSnap = await getDoc(metaDocRef);
+      if (mSnap.exists()) Object.assign(window.db, mSnap.data());
+      const wSnap = await getDocs(weeksColRef);
+      window.db.weeks = window.db.weeks || {};
+      wSnap.forEach(ds => { const d=ds.data(); if(d?.weekStart && d?.departmentsJson) window.db.weeks[d.weekStart]={weekStart:d.weekStart,departments:JSON.parse(d.departmentsJson)}; });
+      const curKey = getWeekKey(window.db.startDate);
+      if (window.db.weeks[curKey]) window.db.departments = window.db.weeks[curKey].departments;
+      origSave(window.db); populateLoginDropdown(); setCloudStatus("☁️ Cloud Ready", "rgba(21,128,61,0.6)");
+      onSnapshot(metaDocRef, snap => { if(!snap.exists()) return; isApplyingRemote=true; Object.assign(window.db, snap.data()); origSave(window.db); isApplyingRemote=false; });
+      onSnapshot(weeksColRef, snap => {
+        isApplyingRemote=true;
+        snap.docChanges().forEach(ch=>{ const d=ch.doc.data(); if(d?.weekStart&&d?.departmentsJson){ window.db.weeks[d.weekStart]={weekStart:d.weekStart,departments:JSON.parse(d.departmentsJson)}; }});
+        origSave(window.db); isApplyingRemote=false;
+      });
+    } catch(e) { setCloudStatus("⚠️ Local Only", "rgba(185,28,28,0.6)"); }
+  }
+  initCloudSync();
+</script>
+</body>
+</html>
